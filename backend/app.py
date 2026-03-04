@@ -362,6 +362,293 @@ def handle_disconnect():
     print(f"Cliente desconectado: {request.sid}")
 
 
+# ============ RUTAS API - REPORTES Y ANALYTICS ============
+
+@app.route('/api/reportes/dashboard', methods=['GET'])
+def obtener_dashboard():
+    """Obtener KPIs del dashboard ejecutivo"""
+    try:
+        from analytics import DashboardExecutivo
+        from flask import request
+        
+        dias = request.args.get('dias', 30, type=int)
+        kpis = DashboardExecutivo.calcular_kpis(db, dias=dias)
+        
+        return jsonify({
+            'exito': True,
+            'datos': kpis
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/dashboard/pdf', methods=['GET'])
+def descargar_dashboard_pdf():
+    """Descargar PDF del dashboard"""
+    try:
+        from analytics import DashboardExecutivo
+        from reportes import GeneradorReportesPDF
+        from flask import send_file
+        
+        dias = request.args.get('dias', 30, type=int)
+        kpis = DashboardExecutivo.calcular_kpis(db, dias=dias)
+        
+        filename = GeneradorReportesPDF.reporte_dashboard(kpis)
+        
+        return send_file(filename, as_attachment=True, 
+                        download_name=f"dashboard_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf")
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/dashboard/excel', methods=['GET'])
+def descargar_dashboard_excel():
+    """Descargar Excel del dashboard"""
+    try:
+        from analytics import DashboardExecutivo
+        from reportes import GeneradorReportesExcel
+        from flask import send_file
+        
+        dias = request.args.get('dias', 30, type=int)
+        kpis = DashboardExecutivo.calcular_kpis(db, dias=dias)
+        
+        filename = GeneradorReportesExcel.crear_workbook_dashboard(kpis)
+        
+        if filename:
+            return send_file(filename, as_attachment=True,
+                            download_name=f"dashboard_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx")
+        else:
+            return jsonify({'exito': False, 'error': 'Excel no disponible'}), 500
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/ventas/periodo', methods=['GET'])
+def reporte_ventas_periodo():
+    """Reporte de ventas en un período"""
+    try:
+        from analytics import ReportesVentas
+        from datetime import datetime, timedelta
+        
+        # Parámetros
+        dias = request.args.get('dias', 30, type=int)
+        fecha_fin = datetime.utcnow()
+        fecha_inicio = fecha_fin - timedelta(days=dias)
+        
+        reporte = ReportesVentas.ventas_por_periodo(db, fecha_inicio, fecha_fin)
+        
+        return jsonify({
+            'exito': True,
+            'datos': reporte
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/ventas/metodos-pago', methods=['GET'])
+def reporte_ventas_metodos():
+    """Análisis de ventas por método de pago"""
+    try:
+        from analytics import ReportesVentas
+        from datetime import datetime, timedelta
+        
+        dias = request.args.get('dias', 30, type=int)
+        fecha_fin = datetime.utcnow()
+        fecha_inicio = fecha_fin - timedelta(days=dias)
+        
+        reporte = ReportesVentas.ventas_por_metodo_pago(db, fecha_inicio, fecha_fin)
+        
+        return jsonify({
+            'exito': True,
+            'datos': reporte
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/inventario/abc', methods=['GET'])
+def reporte_inventario_abc():
+    """Análisis ABC de inventario"""
+    try:
+        from analytics import AnalisisInventario
+        
+        analisis = AnalisisInventario.analisis_abc(db)
+        
+        return jsonify({
+            'exito': True,
+            'datos': analisis
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/inventario/abc/pdf', methods=['GET'])
+def descargar_abc_pdf():
+    """Descargar PDF del análisis ABC"""
+    try:
+        from analytics import AnalisisInventario
+        from reportes import GeneradorReportesPDF
+        from flask import send_file
+        
+        analisis = AnalisisInventario.analisis_abc(db)
+        filename = GeneradorReportesPDF.reporte_inventario_abc(analisis)
+        
+        return send_file(filename, as_attachment=True,
+                        download_name=f"analisis_abc_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf")
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/inventario/rotacion', methods=['GET'])
+def reporte_rotacion_inventario():
+    """Análisis de rotación de inventario"""
+    try:
+        from analytics import AnalisisInventario
+        
+        dias = request.args.get('dias', 90, type=int)
+        analisis = AnalisisInventario.rotacion_inventario(db, dias=dias)
+        
+        return jsonify({
+            'exito': True,
+            'datos': analisis
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/inventario/bajo-stock', methods=['GET'])
+def reporte_bajo_stock():
+    """Productos con stock bajo"""
+    try:
+        from analytics import AnalisisInventario
+        
+        limite = request.args.get('limite', 5, type=int)
+        reporte = AnalisisInventario.productos_bajo_stock(db, limite=limite)
+        
+        return jsonify({
+            'exito': True,
+            'datos': reporte
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/productos-vendidos', methods=['GET'])
+def productos_mas_vendidos():
+    """Productos más vendidos en un período"""
+    try:
+        from analytics import ProductosMasVendidos
+        from datetime import datetime, timedelta
+        
+        dias = request.args.get('dias', 30, type=int)
+        limite = request.args.get('limite', 20, type=int)
+        
+        fecha_fin = datetime.utcnow()
+        fecha_inicio = fecha_fin - timedelta(days=dias)
+        
+        ranking = ProductosMasVendidos.ranking_productos(db, fecha_inicio, fecha_fin, limite=limite)
+        
+        return jsonify({
+            'exito': True,
+            'datos': ranking
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/productos-vendidos/pdf', methods=['GET'])
+def descargar_productos_vendidos_pdf():
+    """Descargar PDF de productos más vendidos"""
+    try:
+        from analytics import ProductosMasVendidos
+        from reportes import GeneradorReportesPDF
+        from flask import send_file
+        from datetime import datetime, timedelta
+        
+        dias = request.args.get('dias', 30, type=int)
+        limite = request.args.get('limite', 20, type=int)
+        
+        fecha_fin = datetime.utcnow()
+        fecha_inicio = fecha_fin - timedelta(days=dias)
+        
+        reporte = ProductosMasVendidos.ranking_productos(db, fecha_inicio, fecha_fin, limite=limite)
+        filename = GeneradorReportesPDF.reporte_productos_vendidos(reporte)
+        
+        return send_file(filename, as_attachment=True,
+                        download_name=f"productos_vendidos_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf")
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/productos-vendidos/excel', methods=['GET'])
+def descargar_productos_vendidos_excel():
+    """Descargar Excel de productos más vendidos"""
+    try:
+        from analytics import ProductosMasVendidos
+        from reportes import GeneradorReportesExcel
+        from flask import send_file
+        from datetime import datetime, timedelta
+        
+        dias = request.args.get('dias', 30, type=int)
+        limite = request.args.get('limite', 20, type=int)
+        
+        fecha_fin = datetime.utcnow()
+        fecha_inicio = fecha_fin - timedelta(days=dias)
+        
+        reporte = ProductosMasVendidos.ranking_productos(db, fecha_inicio, fecha_fin, limite=limite)
+        filename = GeneradorReportesExcel.crear_workbook_productos_vendidos(reporte)
+        
+        if filename:
+            return send_file(filename, as_attachment=True,
+                            download_name=f"productos_vendidos_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx")
+        else:
+            return jsonify({'exito': False, 'error': 'Excel no disponible'}), 500
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/prediccion-demanda/<int:producto_id>', methods=['GET'])
+def prediccion_demanda(producto_id):
+    """Predicción de demanda para un producto"""
+    try:
+        from analytics import PrediccionDemanda
+        
+        periodos = request.args.get('periodos', 30, type=int)
+        dias_proyeccion = request.args.get('dias_proyeccion', 7, type=int)
+        
+        prediccion = PrediccionDemanda.promedio_movil(db, producto_id, periodos=periodos, 
+                                                       dias_proyeccion=dias_proyeccion)
+        
+        return jsonify({
+            'exito': True,
+            'datos': prediccion
+        }), 200
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/reportes/exportar/csv/<tipo>', methods=['GET'])
+def exportar_csv(tipo):
+    """Exportar datos a CSV"""
+    try:
+        from reportes import ExportadorCSV
+        from flask import send_file
+        
+        if tipo == 'productos':
+            productos = Producto.query.filter_by(activo=True).all()
+            filename = ExportadorCSV.exportar_productos(productos)
+        elif tipo == 'facturas':
+            facturas = Factura.query.all()
+            filename = ExportadorCSV.exportar_facturas(facturas)
+        else:
+            return jsonify({'exito': False, 'error': 'Tipo de exportación no válido'}), 400
+        
+        return send_file(filename, as_attachment=True, 
+                        download_name=f"{tipo}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
+    except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
 # ============ RUTAS DE UTILIDAD ============
 
 @app.route('/api/estadisticas', methods=['GET'])
@@ -400,6 +687,7 @@ def obtener_estadisticas():
 def health_check():
     """Health check"""
     return jsonify({'exito': True, 'estado': 'servidor activo'}), 200
+
 
 
 # ============ ERROR HANDLERS ============

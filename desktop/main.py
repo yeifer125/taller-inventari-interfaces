@@ -332,6 +332,11 @@ class HomeTab(QWidget):
         super().__init__()
         self.init_ui()
         self.cargar_estadisticas()
+        
+        # Auto-refresh estadísticas cada 10 segundos
+        self.timer_estadisticas = QTimer()
+        self.timer_estadisticas.timeout.connect(self.cargar_estadisticas)
+        self.timer_estadisticas.start(10000)  # 10 segundos
     
     def init_ui(self):
         """Inicializar interfaz"""
@@ -475,6 +480,25 @@ class FacturasTab(QWidget):
         self.productos_disponibles = []
         self.init_ui()
         self.cargar_productos()
+        
+        # Auto-refresh productos disponibles cada 7 segundos
+        self.timer_productos = QTimer()
+        self.timer_productos.timeout.connect(self.cargar_productos_auto)
+        self.timer_productos.start(7000)  # 7 segundos
+        
+        # Escuchar cambios de productos
+        try:
+            sio.on('producto_actualizado', self.cargar_productos)
+            sio.on('producto_creado', self.cargar_productos)
+        except:
+            pass
+    
+    def cargar_productos_auto(self):
+        """Auto-refresh silencioso de productos"""
+        try:
+            self.actualizar_combo_productos()
+        except:
+            pass  # Error silencioso
     
     def init_ui(self):
         """Inicializar interfaz"""
@@ -752,6 +776,18 @@ class ReportesTab(QWidget):
         self.tab_seleccionada = "estadisticas"
         self.init_ui()
         self.cargar_datos()
+        
+        # Auto-refresh reportes cada 15 segundos
+        self.timer_reportes = QTimer()
+        self.timer_reportes.timeout.connect(self.cargar_datos_auto)
+        self.timer_reportes.start(15000)  # 15 segundos
+    
+    def cargar_datos_auto(self):
+        """Auto-refresh silencioso de reportes"""
+        try:
+            self.cargar_datos()
+        except:
+            pass  # Error silencioso
     
     def init_ui(self):
         """Inicializar interfaz"""
@@ -855,8 +891,8 @@ class ReportesTab(QWidget):
             resp = requests.get(f"{API_URL}/facturas", timeout=5)
             if resp.status_code == 200:
                 todas = resp.json().get('datos', [])
-                self.facturas = list(reversed(todas))[-5:]  # Últimas 5
-                print(f"💰 Facturas cargadas: {len(self.facturas)}")
+                self.facturas = list(reversed(todas))  # TODAS las facturas
+                print(f"💰 Facturas cargadas: {len(self.facturas)} (todas)")
         except Exception as e:
             print(f"❌ Error cargando facturas: {e}")
             self.facturas = []
@@ -997,9 +1033,9 @@ class ReportesTab(QWidget):
             self.content_layout.addWidget(tabla)
     
     def mostrar_facturas(self):
-        """Mostrar últimas facturas"""
-        titulo = QLabel("📋 Últimas Facturas")
-        titulo.setStyleSheet("font-weight: bold; font-size: 16px;")
+        """Mostrar historial completo de facturas"""
+        titulo = QLabel(f"📋 Historial de Facturas ({len(self.facturas)} total)")
+        titulo.setStyleSheet("font-weight: bold; font-size: 16px; margin-bottom: 12px;")
         self.content_layout.addWidget(titulo)
         
         if not self.facturas:
@@ -1008,15 +1044,19 @@ class ReportesTab(QWidget):
             msg.setStyleSheet("color: #999; font-size: 14px; padding: 32px;")
             self.content_layout.addWidget(msg)
         else:
-            # Tabla
+            # Tabla con scroll - EXPANDIDA
             tabla = QTableWidget()
             tabla.setColumnCount(4)
             tabla.setHorizontalHeaderLabels(['Factura', 'Cliente', 'Total', 'Método'])
             tabla.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-            tabla.setMaximumHeight(300)
+            tabla.setAlternatingRowColors(True)
+            tabla.setMinimumHeight(400)  # Reducido: 400px
+            tabla.setMinimumWidth(900)   # NUEVO: ancho mínimo
+            tabla.setRowHeight(0, 32)    # Altura de filas más grande
             
             for i, fact in enumerate(self.facturas):
                 tabla.insertRow(i)
+                tabla.setRowHeight(i, 32)  # Filas más altas para mejor lectura
                 tabla.setItem(i, 0, QTableWidgetItem(fact.get('numero_factura', 'N/A')))
                 tabla.setItem(i, 1, QTableWidgetItem(fact.get('cliente', 'Consumidor Final')))
                 total_item = QTableWidgetItem(f"${fact.get('total', 0):.2f}")
@@ -1024,7 +1064,24 @@ class ReportesTab(QWidget):
                 tabla.setItem(i, 2, total_item)
                 tabla.setItem(i, 3, QTableWidgetItem(fact.get('metodo_pago', '').upper()))
             
-            self.content_layout.addWidget(tabla)
+            # Agregar tabla con scroll - MÁS GRANDE
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(tabla)
+            scroll.setMinimumHeight(450)  # Reducido: 450px
+            scroll.setStyleSheet("""
+                QScrollArea {
+                    border: 1px solid #E0E0E0;
+                    border-radius: 4px;
+                    background-color: #FFFFFF;
+                }
+                QScrollBar:vertical {
+                    min-width: 14px;
+                }
+            """)
+            
+            self.content_layout.addWidget(scroll)
+            self.content_layout.addStretch()
 
 
 class ProductosTab(QWidget):
@@ -1034,6 +1091,34 @@ class ProductosTab(QWidget):
         super().__init__()
         self.init_ui()
         self.cargar_productos()
+        
+        # Auto-refresh cada 5 segundos
+        self.timer_refresh = QTimer()
+        self.timer_refresh.timeout.connect(self.cargar_productos_auto)
+        self.timer_refresh.start(5000)  # 5 segundos
+        
+        # Escuchar cambios en tiempo real (WebSocket)
+        try:
+            sio.on('producto_actualizado', self.on_producto_actualizado)
+            sio.on('producto_creado', self.on_producto_actualizado)
+            sio.on('producto_eliminado', self.on_producto_actualizado)
+        except:
+            pass
+    
+    def on_producto_actualizado(self, data=None):
+        """Callback cuando un producto se actualiza"""
+        print("🔄 Producto actualizado detectado, refrescando...")
+        self.cargar_productos()
+    
+    def cargar_productos_auto(self):
+        """Auto-refresh sin mostrar errores en consola"""
+        try:
+            resp = requests.get(f"{API_URL}/productos", timeout=3)
+            if resp.status_code == 200:
+                productos = resp.json()['datos']
+                self.mostrar_productos(productos)
+        except:
+            pass  # Error silencioso
     
     def init_ui(self):
         """Inicializar interfaz"""
