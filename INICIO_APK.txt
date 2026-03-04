@@ -1,0 +1,157 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                                                                              ║
+║                  🔧 TALLER GIL - APK CORREGIDO                              ║
+║                                                                              ║
+║                      ✅ Estado: Listo para usar                              ║
+║                      📱 Versión: 1.0.0                                       ║
+║                      📅 Actualizado: 3 de marzo de 2026                      ║
+║                                                                              ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+
+💡 RESUMEN RÁPIDO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Se ha resuelto el problema del APK:
+
+❌ ANTES:  URL del servidor hardcodeada en 192.168.50.12:5000
+✅ AHORA:  Configuración dinámica mediante panel de configuración
+
+Ahora puedes cambiar el servidor DESDE LA APP sin recompilar.
+
+
+🚀 INICIO RÁPIDO (3 pasos)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1️⃣  Compilar el APK:
+    $ ./build_apk.sh
+
+2️⃣  Instalar en dispositivo:
+    $ adb install -r build/app/outputs/apk/release/app-release.apk
+
+3️⃣  Configurar servidor en la app:
+    • Abre el APK
+    • Toca ⚙️ (esquina superior derecha)
+    • Ingresa: http://10.0.2.2:5000 (emulador)
+               o
+               http://192.168.X.X:5000 (dispositivo)
+    • Toca "Probar"
+
+
+📚 DOCUMENTACIÓN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Dependiendo de lo que necesites:
+
+📄 APK_CORRECCIONES.txt ................ 👈 LEER PRIMERO (Resumen)
+   ↓
+📄 SOLUCION_APK.md ..................... Guía completa con detalles
+📄 CAMBIOS_APK.md ...................... Resumen visual de cambios
+📄 TROUBLESHOOTING_APK.md .............. Si algo no funciona
+📄 VERIFICACION_APKMD .................. Estado final de la implementación
+
+🔨 build_apk.sh ....................... Script de compilación automática
+🪛 setup_apk.sh ....................... Asistente interactivo
+
+
+⚡ FLUJO TÍPICO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Terminal 1 (Backend):
+$ cd backend
+$ python app.py
+> Running on http://127.0.0.1:5000
+
+Terminal 2 (Compilar APK):
+$ ./build_apk.sh
+> ✓ APK compilado exitosamente
+
+Dispositivo (Configurar):
+⚙️ → http://10.0.2.2:5000 → Probar → ✅ conexión OK
+
+
+🎯 PROBLEMAS ESPECÍFICOS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+❌ "No se puede conectar"
+   → Lee TROUBLESHOOTING_APK.md
+   → Verifica que el backend está corriendo
+
+❌ "Error de timeout"
+   → Verifica que la IP es correcta
+   → Comprueba el firewall
+
+❌ "La URL es inválida"
+   → No puede estar vacía
+   → Debe empezar con http:// o https://
+
+
+📂 ESTRUCTURA DE CAMBIOS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+CREADOS (6 archivos):
+✅ mobile/lib/config/app_config.dart ......... Configuración centralizada
+✅ mobile/lib/screens/settings_screen.dart .. Panel de configuración
+✅ SOLUCION_APK.md ........................... Guía técnica
+✅ CAMBIOS_APK.md ............................ Resumen visual
+✅ TROUBLESHOOTING_APK.md .................... Diagnóstico
+✅ build_apk.sh + setup_apk.sh .............. Scripts automáticos
+
+MODIFICADOS (2 archivos):
+📝 mobile/lib/services/api_service.dart .... URLs dinámicas
+📝 mobile/lib/main.dart ..................... Botón ⚙️ agregado
+
+
+✨ CARACTERÍSTICAS NUEVAS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ Cambiar URL sin recompilar
+✅ Panel de configuración en la app
+✅ Prueba de conexión integrada
+✅ Soporte para múltiples entornos
+✅ Instrucciones integradas
+✅ Scripts de compilación automática
+✅ Documentación completa
+
+
+🆘 AYUDA RÁPIDA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+¿Cómo sé mi IP?
+  Windows:  ipconfig
+  Mac/Linux: ifconfig o ip addr
+  Busca: "IPv4 Address" o "inet"
+
+¿Qué URL ingreso?
+  Emulador:      http://10.0.2.2:5000
+  Dispositivo:   http://192.168.1.100:5000 (reemplaza con tu IP)
+  Producción:    https://tu-dominio.com
+
+¿No funcionó?
+  Verifica: curl http://192.168.1.100:5000/health
+  Lee:      TROUBLESHOOTING_APK.md
+
+
+📞 CONTACTO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Si tienes problemas:
+1. Lee la documentación correspondiente
+2. Sigue los pasos en TROUBLESHOOTING_APK.md
+3. Verifica que el backend está corriendo
+4. Comprueba la conectividad con curl
+
+
+════════════════════════════════════════════════════════════════════════════════
+
+                    ¿LISTO PARA EMPEZAR?
+
+          Ejecuta:  ./build_apk.sh
+                    O
+          Lee:      APK_CORRECCIONES.txt
+
+════════════════════════════════════════════════════════════════════════════════
+
+Version Final: 1.0.0+1
+Estado: ✅ Completado y verificado
+Última actualización: 3 de marzo de 2026

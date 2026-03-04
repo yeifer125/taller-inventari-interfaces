@@ -1,0 +1,151 @@
+[
+  {
+    "fecha": "2026-03-02 23:04:44",
+    "cliente": "Consumidor Final",
+    "total": 9700.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 31,
+        "nombre_producto": "Filtro de Aire",
+        "cantidad": 10,
+        "precio_unitario": 150.0,
+        "subtotal": 1500.0
+      },
+      {
+        "producto_id": 34,
+        "nombre_producto": "Pastillas de Freno",
+        "cantidad": 12,
+        "precio_unitario": 450.0,
+        "subtotal": 5400.0
+      },
+      {
+        "producto_id": 35,
+        "nombre_producto": "Correa de Distribuci\u00f3n",
+        "cantidad": 8,
+        "precio_unitario": 350.0,
+        "subtotal": 2800.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-02 23:05:54",
+    "cliente": "Consumidor Final",
+    "total": 9500.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 39,
+        "nombre_producto": "Radiador",
+        "cantidad": 10,
+        "precio_unitario": 950.0,
+        "subtotal": 9500.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-02 23:06:19",
+    "cliente": "Consumidor Final",
+    "total": 360.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 38,
+        "nombre_producto": "Buj\u00edas",
+        "cantidad": 3,
+        "precio_unitario": 120.0,
+        "subtotal": 360.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-02 23:07:11",
+    "cliente": "Consumidor Final",
+    "total": 750.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 44,
+        "nombre_producto": "Limpiaparabrisas",
+        "cantidad": 10,
+        "precio_unitario": 75.0,
+        "subtotal": 750.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-02 23:10:30",
+    "cliente": "Consumidor Final",
+    "total": 9000.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 37,
+        "nombre_producto": "Agua Destilada",
+        "cantidad": 200,
+        "precio_unitario": 45.0,
+        "subtotal": 9000.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-02 23:12:17",
+    "cliente": "Consumidor Final",
+    "total": 6000.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 33,
+        "nombre_producto": "Bater\u00edas 12V",
+        "cantidad": 5,
+        "precio_unitario": 1200.0,
+        "subtotal": 6000.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-02 23:16:32",
+    "cliente": "Consumidor Final",
+    "total": 8000.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 36,
+        "nombre_producto": "Amortiguadores",
+        "cantidad": 10,
+        "precio_unitario": 800.0,
+        "subtotal": 8000.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-03 18:58:21",
+    "cliente": "Consumidor Final",
+    "total": 800.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 36,
+        "nombre_producto": "Amortiguadores",
+        "cantidad": 1,
+        "precio_unitario": 800.0,
+        "subtotal": 800.0
+      }
+    ]
+  },
+  {
+    "fecha": "2026-03-03 21:51:47",
+    "cliente": "Consumidor Final",
+    "total": 17280.0,
+    "metodo": "efectivo",
+    "productos": [
+      {
+        "producto_id": 40,
+        "nombre_producto": "Termostato",
+        "cantidad": 96,
+        "precio_unitario": 180.0,
+        "subtotal": 17280.0
+      }
+    ]
+  }
+]
