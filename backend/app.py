@@ -8,7 +8,9 @@ from flask_cors import CORS
 from flask_socketio import SocketIO, emit, join_room, leave_room
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
+from collections import defaultdict
 from functools import wraps
+from sqlalchemy import or_
 import os
 from dotenv import load_dotenv
 import json
@@ -116,6 +118,19 @@ class DetalleFactura(db.Model):
         }
 
 
+def respuesta_error(mensaje, status_code=400):
+    """Respuesta estándar para errores de validación/API."""
+    return jsonify({'exito': False, 'error': mensaje}), status_code
+
+
+def obtener_json_dict():
+    """Obtiene y valida que el body sea un objeto JSON."""
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        raise ValueError('Se requiere un cuerpo JSON válido')
+    return datos
+
+
 # ============ RUTAS API - PRODUCTOS ============
 
 @app.route('/api/productos', methods=['GET'])
@@ -135,14 +150,17 @@ def obtener_productos():
 def buscar_productos():
     """Buscar productos por código, nombre o pasillo"""
     try:
-        datos = request.json
-        termino = datos.get('termino', '').lower()
+        datos = request.get_json(silent=True) or {}
+        if not isinstance(datos, dict):
+            return respuesta_error('Se requiere un cuerpo JSON válido', 400)
+
+        termino = str(datos.get('termino', '')).strip().lower()
         
         query = Producto.query.filter_by(activo=True)
         
         if termino:
             query = query.filter(
-                db.or_(
+                or_(
                     Producto.codigo_barra.ilike(f'%{termino}%'),
                     Producto.nombre.ilike(f'%{termino}%'),
                     Producto.pasillo.ilike(f'%{termino}%')
@@ -155,6 +173,8 @@ def buscar_productos():
             'total': len(productos),
             'datos': [p.to_dict() for p in productos]
         }), 200
+    except ValueError as e:
+        return respuesta_error(str(e), 400)
     except Exception as e:
         return jsonify({'exito': False, 'error': str(e)}), 500
 
@@ -162,29 +182,51 @@ def buscar_productos():
 @app.route('/api/productos/<int:id>', methods=['GET'])
 def obtener_producto(id):
     """Obtener producto por ID"""
-    try:
-        producto = Producto.query.get_or_404(id)
-        return jsonify({'exito': True, 'datos': producto.to_dict()}), 200
-    except Exception as e:
-        return jsonify({'exito': False, 'error': str(e)}), 404
+    producto = db.session.get(Producto, id)
+    if not producto:
+        return respuesta_error('Producto no encontrado', 404)
+    return jsonify({'exito': True, 'datos': producto.to_dict()}), 200
 
 
 @app.route('/api/productos', methods=['POST'])
 def crear_producto():
     """Crear nuevo producto"""
     try:
-        datos = request.json
+        datos = obtener_json_dict()
+
+        codigo_barra = str(datos.get('codigo_barra', '')).strip()
+        nombre = str(datos.get('nombre', '')).strip()
+        if not codigo_barra:
+            return respuesta_error('El código de barra es requerido', 400)
+        if not nombre:
+            return respuesta_error('El nombre es requerido', 400)
+
+        try:
+            precio = float(datos.get('precio'))
+        except (TypeError, ValueError):
+            return respuesta_error('El precio debe ser numérico', 400)
+
+        if precio < 0:
+            return respuesta_error('El precio no puede ser negativo', 400)
+
+        try:
+            cantidad = int(datos.get('cantidad', 0))
+        except (TypeError, ValueError):
+            return respuesta_error('La cantidad debe ser un número entero', 400)
+
+        if cantidad < 0:
+            return respuesta_error('La cantidad no puede ser negativa', 400)
         
         # Validar que no exista producto con mismo código de barra
-        if Producto.query.filter_by(codigo_barra=datos['codigo_barra']).first():
+        if Producto.query.filter_by(codigo_barra=codigo_barra).first():
             return jsonify({'exito': False, 'error': 'Código de barra ya existe'}), 400
         
         producto = Producto(
-            codigo_barra=datos['codigo_barra'],
-            nombre=datos['nombre'],
+            codigo_barra=codigo_barra,
+            nombre=nombre,
             descripcion=datos.get('descripcion'),
-            precio=datos['precio'],
-            cantidad=datos.get('cantidad', 0),
+            precio=precio,
+            cantidad=cantidad,
             pasillo=datos.get('pasillo'),
             estante=datos.get('estante'),
             proveedor=datos.get('proveedor')
@@ -201,6 +243,8 @@ def crear_producto():
             'mensaje': 'Producto creado',
             'datos': producto.to_dict()
         }), 201
+    except ValueError as e:
+        return respuesta_error(str(e), 400)
     except Exception as e:
         db.session.rollback()
         return jsonify({'exito': False, 'error': str(e)}), 500
@@ -210,18 +254,62 @@ def crear_producto():
 def actualizar_producto(id):
     """Actualizar producto"""
     try:
-        producto = Producto.query.get_or_404(id)
-        datos = request.json
+        producto = db.session.get(Producto, id)
+        if not producto:
+            return respuesta_error('Producto no encontrado', 404)
+
+        datos = obtener_json_dict()
+        if not datos:
+            return respuesta_error('No se recibieron campos para actualizar', 400)
+
+        campos_permitidos = {
+            'codigo_barra', 'nombre', 'descripcion', 'precio', 'cantidad',
+            'pasillo', 'estante', 'proveedor', 'activo'
+        }
+        campos_invalidos = sorted(set(datos.keys()) - campos_permitidos)
+        if campos_invalidos:
+            return respuesta_error(
+                f"Campos no permitidos: {', '.join(campos_invalidos)}",
+                400
+            )
         
         # Validar código de barra único
         if 'codigo_barra' in datos:
+            nuevo_codigo = str(datos['codigo_barra']).strip()
+            if not nuevo_codigo:
+                return respuesta_error('El código de barra no puede estar vacío', 400)
             existente = Producto.query.filter_by(codigo_barra=datos['codigo_barra']).first()
             if existente and existente.id != id:
                 return jsonify({'exito': False, 'error': 'Código de barra ya existe'}), 400
+            datos['codigo_barra'] = nuevo_codigo
+
+        if 'nombre' in datos:
+            nuevo_nombre = str(datos['nombre']).strip()
+            if not nuevo_nombre:
+                return respuesta_error('El nombre no puede estar vacío', 400)
+            datos['nombre'] = nuevo_nombre
+
+        if 'precio' in datos:
+            try:
+                datos['precio'] = float(datos['precio'])
+            except (TypeError, ValueError):
+                return respuesta_error('El precio debe ser numérico', 400)
+            if datos['precio'] < 0:
+                return respuesta_error('El precio no puede ser negativo', 400)
+
+        if 'cantidad' in datos:
+            try:
+                datos['cantidad'] = int(datos['cantidad'])
+            except (TypeError, ValueError):
+                return respuesta_error('La cantidad debe ser un número entero', 400)
+            if datos['cantidad'] < 0:
+                return respuesta_error('La cantidad no puede ser negativa', 400)
+
+        if 'activo' in datos and not isinstance(datos['activo'], bool):
+            return respuesta_error('El campo activo debe ser booleano', 400)
         
         for campo, valor in datos.items():
-            if hasattr(producto, campo):
-                setattr(producto, campo, valor)
+            setattr(producto, campo, valor)
         
         db.session.commit()
         
@@ -233,6 +321,8 @@ def actualizar_producto(id):
             'mensaje': 'Producto actualizado',
             'datos': producto.to_dict()
         }), 200
+    except ValueError as e:
+        return respuesta_error(str(e), 400)
     except Exception as e:
         db.session.rollback()
         return jsonify({'exito': False, 'error': str(e)}), 500
@@ -274,7 +364,75 @@ def obtener_facturas():
 def crear_factura():
     """Crear nueva factura"""
     try:
-        datos = request.json
+        datos = obtener_json_dict()
+        detalles_entrada = datos.get('detalles')
+        if not isinstance(detalles_entrada, list) or not detalles_entrada:
+            return respuesta_error('La factura debe incluir al menos un detalle', 400)
+
+        detalles_normalizados = []
+        cantidades_por_producto = defaultdict(int)
+
+        for i, detalle in enumerate(detalles_entrada, start=1):
+            if not isinstance(detalle, dict):
+                return respuesta_error(f'El detalle #{i} no tiene formato válido', 400)
+
+            if 'producto_id' not in detalle:
+                return respuesta_error(f'El detalle #{i} requiere producto_id', 400)
+            if 'cantidad' not in detalle:
+                return respuesta_error(f'El detalle #{i} requiere cantidad', 400)
+
+            try:
+                producto_id = int(detalle['producto_id'])
+            except (TypeError, ValueError):
+                return respuesta_error(f'producto_id inválido en detalle #{i}', 400)
+
+            try:
+                cantidad = int(detalle['cantidad'])
+            except (TypeError, ValueError):
+                return respuesta_error(f'cantidad inválida en detalle #{i}', 400)
+
+            if producto_id <= 0:
+                return respuesta_error(f'producto_id inválido en detalle #{i}', 400)
+            if cantidad <= 0:
+                return respuesta_error(f'cantidad inválida en detalle #{i}. Debe ser mayor a 0', 400)
+
+            precio_unitario = detalle.get('precio_unitario')
+            if precio_unitario is not None:
+                try:
+                    precio_unitario = float(precio_unitario)
+                except (TypeError, ValueError):
+                    return respuesta_error(f'precio_unitario inválido en detalle #{i}', 400)
+                if precio_unitario <= 0:
+                    return respuesta_error(
+                        f'precio_unitario inválido en detalle #{i}. Debe ser mayor a 0',
+                        400
+                    )
+
+            detalles_normalizados.append({
+                'producto_id': producto_id,
+                'cantidad': cantidad,
+                'precio_unitario': precio_unitario
+            })
+            cantidades_por_producto[producto_id] += cantidad
+
+        producto_ids = list(cantidades_por_producto.keys())
+        productos = Producto.query.filter(
+            Producto.id.in_(producto_ids),
+            Producto.activo == True
+        ).all()
+        productos_map = {p.id: p for p in productos}
+
+        faltantes = [pid for pid in producto_ids if pid not in productos_map]
+        if faltantes:
+            return respuesta_error(f'Producto(s) no encontrado(s): {faltantes}', 400)
+
+        for producto_id, cantidad_total in cantidades_por_producto.items():
+            producto = productos_map[producto_id]
+            if producto.cantidad < cantidad_total:
+                return respuesta_error(
+                    f'Stock insuficiente de {producto.nombre}. Disponible: {producto.cantidad}',
+                    400
+                )
         
         # Generar número de factura
         ultima = Factura.query.order_by(Factura.id.desc()).first()
@@ -283,7 +441,7 @@ def crear_factura():
         factura = Factura(
             numero_factura=numero,
             cliente=datos.get('cliente', 'Consumidor Final'),
-            metodo_pago=datos.get('metodo_pago', 'efectivo'),
+            metodo_pago=(str(datos.get('metodo_pago', 'efectivo')).strip().lower() or 'efectivo'),
             notas=datos.get('notas')
         )
         
@@ -291,20 +449,14 @@ def crear_factura():
         impuesto = 0
         
         # Procesar detalles
-        for detalle in datos.get('detalles', []):
-            producto = Producto.query.get(detalle['producto_id'])
-            if not producto:
-                return jsonify({'exito': False, 'error': f"Producto {detalle['producto_id']} no encontrado"}), 400
-            
+        for detalle in detalles_normalizados:
+            producto = productos_map[detalle['producto_id']]
             cantidad = detalle['cantidad']
-            if producto.cantidad < cantidad:
-                return jsonify({'exito': False, 'error': f"Stock insuficiente de {producto.nombre}"}), 400
-            
-            precio = detalle.get('precio_unitario', producto.precio)
+            precio = detalle['precio_unitario'] if detalle['precio_unitario'] is not None else producto.precio
             subtotal = cantidad * precio
             
             detalle_factura = DetalleFactura(
-                producto_id=detalle['producto_id'],
+                producto_id=producto.id,
                 cantidad=cantidad,
                 precio_unitario=precio,
                 subtotal=subtotal
@@ -332,6 +484,8 @@ def crear_factura():
             'mensaje': 'Factura creada',
             'datos': factura.to_dict()
         }), 201
+    except ValueError as e:
+        return respuesta_error(str(e), 400)
     except Exception as e:
         db.session.rollback()
         return jsonify({'exito': False, 'error': str(e)}), 500
@@ -340,11 +494,10 @@ def crear_factura():
 @app.route('/api/facturas/<int:id>', methods=['GET'])
 def obtener_factura(id):
     """Obtener detalle de factura"""
-    try:
-        factura = Factura.query.get_or_404(id)
-        return jsonify({'exito': True, 'datos': factura.to_dict()}), 200
-    except Exception as e:
-        return jsonify({'exito': False, 'error': str(e)}), 404
+    factura = db.session.get(Factura, id)
+    if not factura:
+        return respuesta_error('Factura no encontrada', 404)
+    return jsonify({'exito': True, 'datos': factura.to_dict()}), 200
 
 
 # ============ SOCKETIO EVENTOS ============
