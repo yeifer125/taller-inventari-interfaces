@@ -1,0 +1,46 @@
+# ===== Flutter / Dart =====
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/build/
+app/android/.gradle/
+app/android/app/build/
+app/ios/Pods/
+app/ios/Flutter/ephemeral/
+app/macos/Pods/
+app/linux/flutter/ephemeral/
+app/windows/flutter/ephemeral/
+app/android/local.properties
+app/android/.gradle/
+app/android/key.properties
+app/*.iml
+app/android/*.iml
+
+# ===== Backend / Python =====
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/venv/
+backend/venv-win/
+backend/.venv/
+backend/env/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.py[cod]
+backend/instance/
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+backend/dist/
+backend/build/
+backend/reportes/
+
+# ===== Secretos / binarios sensibles =====
+*.p12
+*.pem
+*.key
+
+# ===== Logs / temporales =====
+*.log
+*.tmp

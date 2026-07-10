@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel de Control — Taller Hermanos Ugalde</title>
+<style>
+  /* ============================================================
+     TALLER HERMANOS UGALDE — Panel de Control
+     Estética: industrial / utilitaria. Funciona 100% offline.
+     ============================================================ */
+  :root {
+    --bg: #101214;
+    --bg-panel: #16191d;
+    --bg-raised: #1d2126;
+    --line: #2a2f36;
+    --line-soft: #22262c;
+    --ink: #e8e6e0;
+    --ink-dim: #8b9099;
+    --ink-faint: #565c66;
+    --amber: #f5a524;
+    --amber-dim: rgba(245, 165, 36, .12);
+    --green: #4ade80;
+    --green-dim: rgba(74, 222, 128, .10);
+    --red: #f87171;
+    --red-dim: rgba(248, 113, 113, .10);
+    --blue: #60a5fa;
+    --blue-dim: rgba(96, 165, 250, .10);
+    --mono: "JetBrains Mono", "Fira Code", "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+    --sans: "Barlow Condensed", "Oswald", "Arial Narrow", system-ui, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 14px;
+    min-height: 100vh;
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(255,255,255,.015) 39px 40px),
+      repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,.015) 39px 40px);
+  }
+
+  /* -------- Cabecera -------- */
+  header {
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #1a1d21, #14171a);
+    position: sticky; top: 0; z-index: 50;
+  }
+  .header-inner {
+    max-width: 1280px; margin: 0 auto; padding: 0 24px;
+    display: flex; align-items: center; gap: 20px; height: 68px;
+  }
+  .logo-block { display: flex; align-items: center; gap: 14px; }
+  .logo-stripe {
+    width: 8px; height: 40px;
+    background: repeating-linear-gradient(-45deg, var(--amber) 0 6px, #101214 6px 12px);
+    border-radius: 2px;
+  }
+  .logo-text .l1 {
+    font-family: var(--sans); font-size: 11px; letter-spacing: .35em;
+    color: var(--ink-dim); text-transform: uppercase; font-weight: 600;
+  }
+  .logo-text .l2 {
+    font-family: var(--sans); font-size: 24px; font-weight: 800;
+    letter-spacing: .04em; line-height: 1; text-transform: uppercase;
+  }
+  .logo-text .l2 span { color: var(--amber); }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .status-dot {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .1em;
+  }
+  .status-dot::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s infinite;
+  }
+  .status-dot.offline::before { background: var(--red); box-shadow: 0 0 8px var(--red); animation: none; }
+  @keyframes pulse { 50% { opacity: .4; } }
+
+  select, button.btn {
+    background: var(--bg-raised); color: var(--ink); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 12px; padding: 8px 12px; border-radius: 4px;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  select:hover, button.btn:hover { border-color: var(--amber); }
+  button.btn.primary { background: var(--amber); color: #101214; border-color: var(--amber); font-weight: 700; }
+  button.btn.primary:hover { background: #ffc04d; }
+
+  /* -------- Layout -------- */
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 64px; }
+  .section-label {
+    font-family: var(--sans); text-transform: uppercase; letter-spacing: .25em;
+    font-size: 12px; font-weight: 700; color: var(--ink-faint);
+    display: flex; align-items: center; gap: 12px; margin: 34px 0 14px;
+  }
+  .section-label::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+  .section-label:first-child { margin-top: 0; }
+
+  /* -------- KPIs -------- */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .kpi {
+    background: var(--bg-panel); border: 1px solid var(--line-soft); border-radius: 6px;
+    padding: 18px 18px 16px; position: relative; overflow: hidden;
+    animation: rise .4s ease both;
+  }
+  .kpi:nth-child(2) { animation-delay: .05s } .kpi:nth-child(3) { animation-delay: .1s }
+  .kpi:nth-child(4) { animation-delay: .15s } .kpi:nth-child(5) { animation-delay: .2s }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .kpi::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--kpi-color, var(--amber));
+  }
+  .kpi .k-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .18em;
+    color: var(--ink-dim); margin-bottom: 10px;
+  }
+  .kpi .k-value {
+    font-family: var(--sans); font-size: 34px; font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .k-sub { margin-top: 8px; font-size: 11px; color: var(--ink-faint); }
+  .kpi .k-sub .up { color: var(--green); } .kpi .k-sub .down { color: var(--red); }
+
+  /* -------- Paneles -------- */
+  .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .panel-grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--bg-panel); border: 1px solid var(--line-soft); border-radius: 6px;
+    padding: 18px; overflow: hidden;
+  }
+  .panel h3 {
+    font-family: var(--sans); font-size: 15px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .1em; margin-bottom: 14px; color: var(--ink);
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .panel h3 small { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); letter-spacing: 0; text-transform: none; }
+  .panel.wide { grid-column: 1 / -1; }
+
+  /* Barras horizontales (gráficos sin dependencias) */
+  .bar-row { display: grid; grid-template-columns: 150px 1fr 90px; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .bar-row .b-name { font-size: 11px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-row .b-track { background: var(--bg-raised); border-radius: 3px; height: 18px; position: relative; }
+  .bar-row .b-fill {
+    height: 100%; border-radius: 3px; min-width: 2px;
+    background: linear-gradient(90deg, #8a5a10, var(--amber));
+    transition: width .6s cubic-bezier(.22,1,.36,1);
+  }
+  .bar-row .b-fill.blue { background: linear-gradient(90deg, #1e4976, var(--blue)); }
+  .bar-row .b-val { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+  /* Barras verticales para ventas diarias */
+  .vchart { display: flex; align-items: flex-end; gap: 3px; height: 140px; padding-top: 8px; }
+  .vchart .vbar {
+    flex: 1; min-width: 4px; border-radius: 2px 2px 0 0;
+    background: linear-gradient(180deg, var(--amber), #7a4d0b);
+    position: relative; cursor: default;
+  }
+  .vchart .vbar:hover { background: linear-gradient(180deg, #ffc04d, var(--amber)); }
+  .vchart .vbar .tip {
+    display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #000; border: 1px solid var(--line); color: var(--ink); font-size: 10px;
+    padding: 4px 8px; border-radius: 4px; white-space: nowrap; z-index: 10;
+  }
+  .vchart .vbar:hover .tip { display: block; }
+
+  /* Tablas */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .12em;
+    color: var(--ink-faint); padding: 6px 10px; border-bottom: 1px solid var(--line);
+    font-weight: 600;
+  }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  td.num, th.num { text-align: right; }
+
+  .tag {
+    display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 3px;
+    text-transform: uppercase; letter-spacing: .08em; font-weight: 700;
+  }
+  .tag.critica { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,113,113,.3); }
+  .tag.alta { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,165,36,.3); }
+  .tag.media { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(96,165,250,.3); }
+  .tag.ok { background: var(--green-dim); color: var(--green); border: 1px solid rgba(74,222,128,.3); }
+
+  .empty { color: var(--ink-faint); font-size: 12px; padding: 18px 4px; text-align: center; }
+  .money { color: var(--green); }
+
+  /* Métodos de pago (donas simples con conic-gradient) */
+  .pago-list { display: flex; flex-direction: column; gap: 10px; }
+  .pago-item { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 10px; align-items: center; font-size: 12px; }
+  .pago-item .sw { width: 12px; height: 12px; border-radius: 3px; }
+  .pago-item .pct { color: var(--ink-faint); font-size: 11px; }
+  .donut-wrap { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  .donut {
+    width: 130px; height: 130px; border-radius: 50%; flex-shrink: 0;
+    display: grid; place-items: center; position: relative;
+  }
+  .donut::after {
+    content: ""; position: absolute; inset: 22px; border-radius: 50%; background: var(--bg-panel);
+  }
+  .donut .center-txt { position: relative; z-index: 1; text-align: center; font-size: 10px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .1em; }
+
+  /* Exportaciones */
+  .export-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .export-row a {
+    text-decoration: none; font-size: 12px; color: var(--ink); background: var(--bg-raised);
+    border: 1px solid var(--line); padding: 9px 14px; border-radius: 4px;
+    display: inline-flex; align-items: center; gap: 8px; transition: border-color .15s;
+  }
+  .export-row a:hover { border-color: var(--amber); color: var(--amber); }
+  .export-row a::before { content: "⇩"; color: var(--amber); }
+
+  footer {
+    max-width: 1280px; margin: 0 auto; padding: 18px 24px; border-top: 1px solid var(--line-soft);
+    color: var(--ink-faint); font-size: 11px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+
+  #error-banner {
+    display: none; background: var(--red-dim); border: 1px solid rgba(248,113,113,.35);
+    color: var(--red); padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-size: 12px;
+  }
+  .loading { color: var(--ink-faint); font-size: 12px; animation: pulse 1.2s infinite; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo-block">
+      <div class="logo-stripe"></div>
+      <div class="logo-text">
+        <div class="l1">Taller Mecánico</div>
+        <div class="l2">Hermanos <span>Ugalde</span></div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="status-dot" id="estado-servidor">Conectado</span>
+      <select id="sel-dias" title="Período de análisis">
+        <option value="7">Últimos 7 días</option>
+        <option value="30" selected>Últimos 30 días</option>
+        <option value="90">Últimos 90 días</option>
+        <option value="365">Último año</option>
+      </select>
+      <button class="btn primary" id="btn-refrescar">⟳ Actualizar</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="error-banner"></div>
+
+  <!-- KPIs -->
+  <div class="section-label">Resumen ejecutivo</div>
+  <div class="kpi-grid" id="kpis">
+    <div class="kpi" style="--kpi-color: var(--green)">
+      <div class="k-label">Ventas del período</div>
+      <div class="k-value" id="kpi-ventas">—</div>
+      <div class="k-sub" id="kpi-ventas-sub"><span class="loading">cargando…</span></div>
+    </div>
+    <div class="kpi" style="--kpi-color: var(--amber)">
+      <div class="k-label">Transacciones</div>
+      <div class="k-value" id="kpi-trans">—</div>
+      <div class="k-sub" id="kpi-trans-sub">&nbsp;</div>
+    </div>
+    <div class="kpi" style="--kpi-color: var(--blue)">
+      <div class="k-label">Ticket promedio</div>
+      <div class="k-value" id="kpi-ticket">—</div>
+      <div class="k-sub" id="kpi-ticket-sub">&nbsp;</div>
+    </div>
+    <div class="kpi" style="--kpi-color: var(--amber)">
+      <div class="k-label">Valor inventario</div>
+      <div class="k-value" id="kpi-inventario">—</div>
+      <div class="k-sub" id="kpi-inventario-sub">&nbsp;</div>
+    </div>
+    <div class="kpi" style="--kpi-color: var(--red)">
+      <div class="k-label">Bajo stock</div>
+      <div class="k-value" id="kpi-bajostock">—</div>
+      <div class="k-sub">productos por reponer</div>
+    </div>
+  </div>
+
+  <!-- Ventas -->
+  <div class="section-label">Ventas</div>
+  <div class="panel-grid">
+    <div class="panel wide">
+      <h3>Ventas diarias <small id="ventas-rango"></small></h3>
+      <div class="vchart" id="chart-ventas"><div class="empty">Sin datos en el período</div></div>
+    </div>
+    <div class="panel">
+      <h3>Métodos de pago</h3>
+      <div class="donut-wrap">
+        <div class="donut" id="donut-pagos"><div class="center-txt">sin<br>datos</div></div>
+        <div class="pago-list" id="lista-pagos"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Productos más vendidos</h3>
+      <div id="chart-top-productos"><div class="empty">Sin ventas registradas</div></div>
+    </div>
+  </div>
+
+  <!-- Inventario -->
+  <div class="section-label">Inventario</div>
+  <div class="panel-grid">
+    <div class="panel wide">
+      <h3>Alerta de bajo stock <small>menos de 5 unidades</small></h3>
+      <div style="overflow-x:auto">
+      <table id="tabla-bajostock">
+        <thead><tr>
+          <th>Producto</th><th>Código</th><th class="num">Stock</th>
+          <th class="num">Precio</th><th>Proveedor</th><th>Urgencia</th>
+        </tr></thead>
+        <tbody><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Taller -->
+  <div class="section-label">Taller — Productividad</div>
+  <div class="panel-grid">
+    <div class="panel wide">
+      <h3>Rendimiento por mecánico <small id="prod-rango"></small></h3>
+      <div style="overflow-x:auto">
+      <table id="tabla-empleados">
+        <thead><tr>
+          <th>Mecánico</th><th class="num">Trabajos</th><th class="num">Mano de obra</th>
+          <th class="num">Total facturado</th><th class="num">Promedio/trabajo</th><th class="num">Puntos</th>
+        </tr></thead>
+        <tbody><tr><td colspan="6" class="empty">Cargando…</td></tr></tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exportar -->
+  <div class="section-label">Exportar reportes</div>
+  <div class="panel">
+    <div class="export-row" id="exports">
+      <a href="#" data-path="/api/reportes/dashboard/pdf" data-dias="1">Dashboard PDF</a>
+      <a href="#" data-path="/api/reportes/dashboard/excel" data-dias="1">Dashboard Excel</a>
+      <a href="#" data-path="/api/reportes/productos-vendidos/pdf" data-dias="1">Más vendidos PDF</a>
+      <a href="#" data-path="/api/reportes/inventario/abc/pdf">Análisis ABC PDF</a>
+      <a href="#" data-path="/api/reportes/exportar/csv/productos">Productos CSV</a>
+      <a href="#" data-path="/api/reportes/exportar/csv/facturas">Facturas CSV</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>TALLER HERMANOS UGALDE · Panel de Control v1.0</span>
+  <span id="ultima-act">—</span>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var API = ""; // mismo origen: el backend Flask sirve este dashboard
+  var COLORES_PAGO = ["#f5a524", "#60a5fa", "#4ade80", "#f87171", "#c084fc", "#facc15"];
+
+  function $(id) { return document.getElementById(id); }
+
+  function crc(n) {
+    n = Number(n) || 0;
+    return "₡" + n.toLocaleString("es-CR", { maximumFractionDigits: 0 });
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function getJSON(path) {
+    return fetch(API + path).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status + " en " + path);
+      return r.json();
+    });
+  }
+
+  function setError(msg) {
+    var b = $("error-banner");
+    if (msg) { b.textContent = "⚠ " + msg; b.style.display = "block"; }
+    else b.style.display = "none";
+  }
+
+  // ---------- KPIs ----------
+  function renderKPIs(d) {
+    $("kpi-ventas").textContent = crc(d.total_ventas);
+    var v = Number(d.variacion_respecto_anterior) || 0;
+    var cls = v > 0 ? "up" : (v < 0 ? "down" : "");
+    var flecha = v > 0 ? "▲" : (v < 0 ? "▼" : "•");
+    $("kpi-ventas-sub").innerHTML =
+      '<span class="' + cls + '">' + flecha + " " + Math.abs(v).toFixed(1) + "%</span> vs período anterior";
+    $("kpi-trans").textContent = d.num_transacciones || 0;
+    $("kpi-trans-sub").textContent = "promedio diario " + crc(d.promedio_diario);
+    $("kpi-ticket").textContent = crc(d.ticket_promedio);
+    $("kpi-ticket-sub").textContent = "por factura completada";
+    $("kpi-inventario").textContent = crc(d.valor_inventario);
+    $("kpi-inventario-sub").textContent = "en repuestos activos";
+    $("kpi-bajostock").textContent = d.productos_bajo_stock || 0;
+  }
+
+  // ---------- Métodos de pago ----------
+  function renderPagos(metodos) {
+    var lista = $("lista-pagos");
+    var donut = $("donut-pagos");
+    var entradas = Object.keys(metodos || {}).map(function (k) { return [k, Number(metodos[k]) || 0]; })
+      .filter(function (e) { return e[1] > 0; })
+      .sort(function (a, b) { return b[1] - a[1]; });
+
+    if (!entradas.length) {
+      lista.innerHTML = '<div class="empty">Sin ventas en el período</div>';
+      donut.style.background = "var(--bg-raised)";
+      donut.querySelector(".center-txt").innerHTML = "sin<br>datos";
+      return;
+    }
+    var total = entradas.reduce(function (s, e) { return s + e[1]; }, 0);
+    var html = "", stops = [], acc = 0;
+    entradas.forEach(function (e, i) {
+      var color = COLORES_PAGO[i % COLORES_PAGO.length];
+      var pct = e[1] / total * 100;
+      stops.push(color + " " + acc.toFixed(2) + "% " + (acc + pct).toFixed(2) + "%");
+      acc += pct;
+      html += '<div class="pago-item">' +
+        '<span class="sw" style="background:' + color + '"></span>' +
+        '<span>' + esc(e[0]) + '</span>' +
+        '<span class="money">' + crc(e[1]) + '</span>' +
+        '<span class="pct">' + pct.toFixed(1) + '%</span></div>';
+    });
+    lista.innerHTML = html;
+    donut.style.background = "conic-gradient(" + stops.join(",") + ")";
+    donut.querySelector(".center-txt").innerHTML = entradas.length + "<br>método" + (entradas.length > 1 ? "s" : "");
+  }
+
+  // ---------- Top productos ----------
+  function renderTopProductos(items) {
+    var el = $("chart-top-productos");
+    items = (items || []).slice(0, 8);
+    if (!items.length) { el.innerHTML = '<div class="empty">Sin ventas registradas</div>'; return; }
+    var max = Math.max.apply(null, items.map(function (p) { return p.ingreso || 0; })) || 1;
+    el.innerHTML = items.map(function (p) {
+      var w = Math.max(2, (p.ingreso || 0) / max * 100);
+      return '<div class="bar-row">' +
+        '<span class="b-name" title="' + esc(p.nombre) + '">' + esc(p.nombre) + '</span>' +
+        '<div class="b-track"><div class="b-fill" style="width:' + w + '%"></div></div>' +
+        '<span class="b-val">' + crc(p.ingreso) + '</span></div>';
+    }).join("");
+  }
+
+  // ---------- Ventas diarias ----------
+  function renderVentasDiarias(reporte) {
+    var el = $("chart-ventas");
+    var dias = (reporte && reporte.ventas_diarias) || [];
+    $("ventas-rango").textContent = reporte && reporte.periodo
+      ? reporte.periodo.inicio.slice(0, 10) + " → " + reporte.periodo.fin.slice(0, 10) : "";
+    if (!dias.length) { el.innerHTML = '<div class="empty">Sin ventas en el período</div>'; return; }
+    var max = Math.max.apply(null, dias.map(function (d) { return d.total || 0; })) || 1;
+    el.innerHTML = dias.map(function (d) {
+      var h = Math.max(3, (d.total || 0) / max * 100);
+      return '<div class="vbar" style="height:' + h + '%">' +
+        '<span class="tip">' + esc(d.fecha) + " · " + crc(d.total) + " · " + (d.transacciones || 0) + " fact.</span></div>";
+    }).join("");
+  }
+
+  // ---------- Bajo stock ----------
+  function renderBajoStock(datos) {
+    var tb = $("tabla-bajostock").querySelector("tbody");
+    var prods = (datos && datos.productos) || [];
+    if (!prods.length) {
+      tb.innerHTML = '<tr><td colspan="6"><span class="tag ok">Todo en orden</span> — ningún producto bajo el mínimo</td></tr>';
+      return;
+    }
+    tb.innerHTML = prods.map(function (p) {
+      var cls = p.urgencia === "CRITICA" ? "critica" : (p.urgencia === "ALTA" ? "alta" : "media");
+      return "<tr>" +
+        "<td>" + esc(p.nombre) + "</td>" +
+        "<td>" + esc(p.codigo) + "</td>" +
+        '<td class="num">' + p.stock + "</td>" +
+        '<td class="num">' + crc(p.precio) + "</td>" +
+        "<td>" + esc(p.proveedor || "—") + "</td>" +
+        '<td><span class="tag ' + cls + '">' + esc(p.urgencia) + "</span></td></tr>";
+    }).join("");
+  }
+
+  // ---------- Productividad empleados ----------
+  function renderEmpleados(datos, dias) {
+    var tb = $("tabla-empleados").querySelector("tbody");
+    $("prod-rango").textContent = "últimos " + dias + " días";
+    if (!datos || !datos.length) {
+      tb.innerHTML = '<tr><td colspan="6" class="empty">Sin trabajos completados en el período</td></tr>';
+      return;
+    }
+    tb.innerHTML = datos.map(function (e) {
+      return "<tr>" +
+        "<td>" + esc(e.nombre) + "</td>" +
+        '<td class="num">' + (e.total_trabajos || 0) + "</td>" +
+        '<td class="num">' + crc(e.total_mano_obra) + "</td>" +
+        '<td class="num money">' + crc(e.total_facturado) + "</td>" +
+        '<td class="num">' + crc(e.promedio_por_trabajo) + "</td>" +
+        '<td class="num">' + (e.puntos_totales || 0) + "</td></tr>";
+    }).join("");
+  }
+
+  // ---------- Carga principal ----------
+  function cargar() {
+    var dias = $("sel-dias").value;
+    setError(null);
+
+    getJSON("/api/health").then(function () {
+      var s = $("estado-servidor");
+      s.classList.remove("offline"); s.textContent = "Conectado";
+    }).catch(function () {
+      var s = $("estado-servidor");
+      s.classList.add("offline"); s.textContent = "Sin conexión";
+    });
+
+    getJSON("/api/reportes/dashboard?dias=" + dias).then(function (r) {
+      if (r.exito) {
+        renderKPIs(r.datos);
+        renderPagos(r.datos["métodos_pago"] || r.datos.metodos_pago || {});
+        renderTopProductos(r.datos.productos_mas_vendidos);
+      }
+    }).catch(function (e) { setError("No se pudo cargar el dashboard: " + e.message); });
+
+    getJSON("/api/reportes/ventas/periodo?dias=" + dias).then(function (r) {
+      if (r.exito) renderVentasDiarias(r.datos);
+    }).catch(function () { /* panel opcional */ });
+
+    getJSON("/api/reportes/inventario/bajo-stock").then(function (r) {
+      if (r.exito) renderBajoStock(r.datos);
+    }).catch(function () { /* panel opcional */ });
+
+    getJSON("/api/reportes/empleados/productividad?dias=" + dias).then(function (r) {
+      if (r.exito) renderEmpleados(r.datos, dias);
+    }).catch(function () { renderEmpleados([], dias); });
+
+    $("ultima-act").textContent = "Actualizado: " + new Date().toLocaleString("es-CR");
+  }
+
+  // Exportaciones: agregar ?dias= dinámico
+  $("exports").addEventListener("click", function (ev) {
+    var a = ev.target.closest("a");
+    if (!a) return;
+    ev.preventDefault();
+    var url = API + a.dataset.path;
+    if (a.dataset.dias) url += "?dias=" + $("sel-dias").value;
+    window.open(url, "_blank");
+  });
+
+  $("btn-refrescar").addEventListener("click", cargar);
+  $("sel-dias").addEventListener("change", cargar);
+
+  cargar();
+  setInterval(cargar, 60000); // auto-refresco cada minuto
+})();
+</script>
+</body>
+</html>
