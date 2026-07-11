@@ -17,6 +17,7 @@ from datetime import datetime
 from werkzeug.exceptions import HTTPException
 import json
 from paths import base_dir, resource_dir, carpeta_datos, obtener_ip_local
+from migraciones import migrar_ventas
 
 # Cargar variables de entorno (junto al .exe si está empaquetado)
 load_dotenv(os.path.join(base_dir(), '.env'))
@@ -240,7 +241,11 @@ def crear_producto():
             pasillo=datos.get('pasillo'),
             estante=datos.get('estante'),
             proveedor=datos.get('proveedor'),
-            # Nuevos campos para filtrado inteligente
+            # Ficha técnica del PRODUCTO (marca del repuesto)
+            marca=datos.get('marca'),  # "Castrol", "Bosch", "NGK"
+            modelo=datos.get('modelo'),  # "BA4800", "20W50"
+            año=datos.get('año'),  # Año del repuesto
+            # Compatibilidad con VEHÍCULO
             categoria=datos.get('categoria'),  # "Filtro de aire", "Filtro de gasolina"
             marca_vehiculo=datos.get('marca_vehiculo'),  # "Toyota", "Nissan"
             modelo_vehiculo=datos.get('modelo_vehiculo'),  # "Corolla", "D21"
@@ -282,7 +287,9 @@ def actualizar_producto(id):
         campos_permitidos = {
             'codigo_barra', 'nombre', 'descripcion', 'precio', 'cantidad',
             'pasillo', 'estante', 'proveedor', 'activo',
-            # Nuevos campos para filtrado inteligente
+            # Ficha técnica del PRODUCTO (marca del repuesto: Castrol, Bosch, NGK...)
+            'marca', 'modelo', 'año',
+            # Compatibilidad con VEHÍCULO (Toyota, Corolla, rango de años)
             'categoria', 'marca_vehiculo', 'modelo_vehiculo', 
             'año_inicio', 'año_fin', 'codigo_oem'
         }
@@ -1006,6 +1013,15 @@ def crear_factura():
         estado = datos.get('estado', 'completada')
         empleado_id = datos.get('empleado_id')  # Para trabajos de taller
         cliente_id = datos.get('cliente_id')  # Para sistema de puntos
+
+        # IVA configurable: la app puede enviar 'iva_porcentaje' (ej: 13, 4, 0).
+        # Si no lo envía, se usa 13% (IVA general de Costa Rica).
+        try:
+            iva_porcentaje = float(datos.get('iva_porcentaje', 13))
+        except (TypeError, ValueError):
+            return respuesta_error('iva_porcentaje debe ser un número', 400)
+        if iva_porcentaje < 0 or iva_porcentaje > 100:
+            return respuesta_error('iva_porcentaje debe estar entre 0 y 100', 400)
         
         # Validar empleado si se proporciona
         empleado = None
@@ -1029,12 +1045,28 @@ def crear_factura():
             costo_mecanica = float(datos.get('costo_mecanica', 0))
         except (TypeError, ValueError):
             return respuesta_error('costo_mecanica debe ser un número', 400)
-        
+        if costo_mecanica < 0:
+            return respuesta_error('costo_mecanica no puede ser negativo', 400)
+
+        metodos_pago = {'efectivo', 'tarjeta', 'sinpe', 'transferencia'}
+        metodo_pago = str(datos.get('metodo_pago', 'efectivo')).strip().lower()
+        if metodo_pago not in metodos_pago:
+            return respuesta_error(
+                'Método de pago no válido. Use efectivo, tarjeta, sinpe o transferencia', 400
+            )
+
+        try:
+            descuento_general = float(datos.get('descuento', 0) or 0)
+        except (TypeError, ValueError):
+            return respuesta_error('descuento debe ser un número', 400)
+        if descuento_general < 0:
+            return respuesta_error('descuento no puede ser negativo', 400)
+
         factura = Factura(
             numero_factura=numero,
             cliente=datos.get('cliente', 'Consumidor Final'),  # Campo legacy
             cliente_id=cliente_id,  # Nuevo campo para puntos
-            metodo_pago=datos.get('metodo_pago', 'efectivo'),
+            metodo_pago=metodo_pago,
             placa=datos.get('placa'),
             costo_mecanica=costo_mecanica,
             tipo=tipo,
@@ -1087,13 +1119,21 @@ def crear_factura():
             if precio < 0:
                 return respuesta_error('El precio_unitario no puede ser negativo', 400)
 
-            subtotal = cantidad * precio
+            subtotal_bruto = cantidad * precio
+            try:
+                descuento_linea = float(d.get('descuento', 0) or 0)
+            except (TypeError, ValueError):
+                return respuesta_error('El descuento de línea debe ser numérico', 400)
+            if descuento_linea < 0 or descuento_linea > subtotal_bruto:
+                return respuesta_error('El descuento de línea no puede superar el subtotal', 400)
+            subtotal = subtotal_bruto - descuento_linea
 
             detalle_obj = DetalleFactura(
                 factura_id=factura.id,
                 producto_id=producto.id,
                 cantidad=cantidad,
                 precio_unitario=precio,
+                descuento=descuento_linea,
                 subtotal=subtotal
             )
             db.session.add(detalle_obj)
@@ -1103,8 +1143,24 @@ def crear_factura():
             total_repuestos += subtotal
         
         subtotal_general = total_repuestos + costo_mecanica
-        factura.impuesto = subtotal_general * 0.13 
-        factura.total = subtotal_general + factura.impuesto
+        if descuento_general > subtotal_general:
+            return respuesta_error('El descuento general no puede superar el subtotal', 400)
+        subtotal_neto = subtotal_general - descuento_general
+        factura.subtotal = subtotal_general
+        factura.descuento = descuento_general
+        factura.impuesto = subtotal_neto * (iva_porcentaje / 100)
+        factura.total = subtotal_neto + factura.impuesto
+
+        try:
+            efectivo_recibido = float(datos.get('efectivo_recibido', 0) or 0)
+        except (TypeError, ValueError):
+            return respuesta_error('efectivo_recibido debe ser un número', 400)
+        if efectivo_recibido < 0:
+            return respuesta_error('efectivo_recibido no puede ser negativo', 400)
+        if metodo_pago == 'efectivo' and efectivo_recibido < factura.total:
+            return respuesta_error('El efectivo recibido es menor que el total', 400)
+        factura.efectivo_recibido = efectivo_recibido
+        factura.cambio = max(0, efectivo_recibido - factura.total) if metodo_pago == 'efectivo' else 0
         
         # Calcular y asignar puntos (1 punto por cada 10,000 colones)
         puntos_ganados = int(factura.total // 10000)
@@ -1182,6 +1238,21 @@ def obtener_factura(id):
     
     datos['detalles'] = detalles_con_nombre
     return jsonify({'exito': True, 'datos': datos}), 200
+
+
+@app.route('/api/facturas/<int:id>/pdf', methods=['GET'])
+def descargar_factura_pdf(id):
+    """Genera y descarga el comprobante PDF de una factura individual."""
+    try:
+        from flask import send_file
+        from comprobantes import generar_factura_pdf
+        factura = db.session.get(Factura, id)
+        if not factura:
+            return respuesta_error('Factura no encontrada', 404)
+        ruta = generar_factura_pdf(factura)
+        return send_file(ruta, as_attachment=True, download_name=f'{factura.numero_factura}.pdf')
+    except Exception as e:
+        return respuesta_error(f'No se pudo generar el PDF: {e}', 500)
 
 
 @app.route('/api/facturas/<int:id>/hacienda', methods=['GET'])
@@ -1294,9 +1365,18 @@ def actualizar_factura(id):
         # 2. Actualizar campos
         if 'cliente' in datos: factura.cliente = datos['cliente']
         if 'placa' in datos: factura.placa = datos['placa']
-        if 'costo_mecanica' in datos: factura.costo_mecanica = float(datos['costo_mecanica'])
+        if 'costo_mecanica' in datos:
+            factura.costo_mecanica = float(datos['costo_mecanica'])
+            if factura.costo_mecanica < 0:
+                db.session.rollback()
+                return respuesta_error('costo_mecanica no puede ser negativo', 400)
         if 'empleado_id' in datos: factura.empleado_id = datos['empleado_id']
-        
+        if 'metodo_pago' in datos:
+            factura.metodo_pago = str(datos['metodo_pago']).strip().lower()
+            if factura.metodo_pago not in {'efectivo', 'tarjeta', 'sinpe', 'transferencia'}:
+                db.session.rollback()
+                return respuesta_error('Método de pago no válido', 400)
+
         # 3. Nuevos detalles
         if 'detalles' in datos:
             if not isinstance(datos['detalles'], list):
@@ -1338,19 +1418,70 @@ def actualizar_factura(id):
                     db.session.rollback()
                     return respuesta_error('El precio_unitario no puede ser negativo', 400)
 
+                try:
+                    descuento_linea = float(d.get('descuento', 0) or 0)
+                except (TypeError, ValueError):
+                    db.session.rollback()
+                    return respuesta_error('El descuento de línea debe ser numérico', 400)
+                subtotal_bruto = cantidad * precio
+                if descuento_linea < 0 or descuento_linea > subtotal_bruto:
+                    db.session.rollback()
+                    return respuesta_error('El descuento de línea no puede superar el subtotal', 400)
+
                 producto.cantidad -= cantidad
-                subtotal = cantidad * precio
+                subtotal = subtotal_bruto - descuento_linea
 
                 nuevo_detalle = DetalleFactura(
                     factura_id=id, producto_id=producto_id,
-                    cantidad=cantidad, precio_unitario=precio, subtotal=subtotal
+                    cantidad=cantidad, precio_unitario=precio,
+                    descuento=descuento_linea, subtotal=subtotal
                 )
                 db.session.add(nuevo_detalle)
                 total_repuestos += subtotal
             
             subtotal_general = total_repuestos + factura.costo_mecanica
-            factura.impuesto = subtotal_general * 0.13
-            factura.total = subtotal_general + factura.impuesto
+            try:
+                descuento_general = float(datos.get('descuento', factura.descuento or 0) or 0)
+            except (TypeError, ValueError):
+                db.session.rollback()
+                return respuesta_error('descuento debe ser un número', 400)
+            if descuento_general < 0 or descuento_general > subtotal_general:
+                db.session.rollback()
+                return respuesta_error('El descuento general no puede superar el subtotal', 400)
+
+            # IVA configurable: usa el que envíe la app; si no viene,
+            # conserva la tasa original de la factura; último recurso: 13%.
+            if 'iva_porcentaje' in datos:
+                try:
+                    iva_porcentaje = float(datos['iva_porcentaje'])
+                except (TypeError, ValueError):
+                    db.session.rollback()
+                    return respuesta_error('iva_porcentaje debe ser un número', 400)
+                if iva_porcentaje < 0 or iva_porcentaje > 100:
+                    db.session.rollback()
+                    return respuesta_error('iva_porcentaje debe estar entre 0 y 100', 400)
+            else:
+                base_anterior = (factura.total or 0) - (factura.impuesto or 0)
+                if base_anterior > 0 and factura.impuesto is not None:
+                    iva_porcentaje = (factura.impuesto / base_anterior) * 100
+                else:
+                    iva_porcentaje = 13.0
+
+            subtotal_neto = subtotal_general - descuento_general
+            factura.subtotal = subtotal_general
+            factura.descuento = descuento_general
+            factura.impuesto = subtotal_neto * (iva_porcentaje / 100)
+            factura.total = subtotal_neto + factura.impuesto
+            try:
+                efectivo_recibido = float(datos.get('efectivo_recibido', factura.efectivo_recibido or 0) or 0)
+            except (TypeError, ValueError):
+                db.session.rollback()
+                return respuesta_error('efectivo_recibido debe ser un número', 400)
+            if factura.metodo_pago == 'efectivo' and efectivo_recibido < factura.total:
+                db.session.rollback()
+                return respuesta_error('El efectivo recibido es menor que el total', 400)
+            factura.efectivo_recibido = efectivo_recibido
+            factura.cambio = max(0, efectivo_recibido - factura.total) if factura.metodo_pago == 'efectivo' else 0
         
         db.session.commit()
         socketio.emit('factura_actualizada', factura.to_dict())
@@ -1367,7 +1498,7 @@ def obtener_trabajos_pendientes():
         trabajos = Factura.query.filter_by(
             tipo='trabajo'
         ).filter(
-            Factura.estado != 'completada'
+            Factura.estado.notin_(['completada', 'cancelada'])
         ).order_by(Factura.fecha.desc()).all()
         
         return jsonify({
@@ -1391,7 +1522,7 @@ def obtener_trabajos_pendientes_empleado(empleado_id):
             tipo='trabajo',
             empleado_id=empleado_id
         ).filter(
-            Factura.estado != 'completada'
+            Factura.estado.notin_(['completada', 'cancelada'])
         ).order_by(Factura.fecha.desc()).all()
         
         return jsonify({
@@ -1399,6 +1530,34 @@ def obtener_trabajos_pendientes_empleado(empleado_id):
             'datos': [f.to_dict() for f in trabajos]
         }), 200
     except Exception as e:
+        return jsonify({'exito': False, 'error': str(e)}), 500
+
+
+@app.route('/api/facturas/<int:id>/estado', methods=['PUT'])
+def actualizar_estado_trabajo(id):
+    """Cambia el estado de una orden de taller sin borrar su historial."""
+    estados = {
+        'recibido', 'diagnostico', 'esperando_repuestos', 'en_reparacion',
+        'listo_entrega', 'completada', 'cancelada'
+    }
+    try:
+        factura = db.session.get(Factura, id)
+        if not factura or factura.tipo != 'trabajo':
+            return respuesta_error('Trabajo no encontrado', 404)
+        datos = obtener_json_dict()
+        estado = str(datos.get('estado', '')).strip().lower()
+        if estado not in estados:
+            return respuesta_error('Estado no válido', 400)
+        if factura.estado == 'completada' and estado != 'completada':
+            return respuesta_error('Un trabajo completado debe reabrirse manualmente', 400)
+        factura.estado = estado
+        if datos.get('notas') is not None:
+            factura.notas = str(datos['notas'])
+        db.session.commit()
+        socketio.emit('factura_actualizada', factura.to_dict())
+        return jsonify({'exito': True, 'datos': factura.to_dict()}), 200
+    except Exception as e:
+        db.session.rollback()
         return jsonify({'exito': False, 'error': str(e)}), 500
 
 
@@ -1452,18 +1611,19 @@ def eliminar_factura(id):
         factura = db.session.get(Factura, id)
         if not factura: return respuesta_error('No encontrada', 404)
         
-        # LÓGICA: Solo devolvemos stock si la orden NO estaba completada (estaba en taller)
-        if factura.estado != 'completada':
+        # LÓGICA: devolver stock para cualquier orden que aún no fue cobrada.
+        if factura.estado not in ('completada', 'cancelada'):
             detalles = DetalleFactura.query.filter_by(factura_id=id).all()
             for d in detalles:
                 p = db.session.get(Producto, d.producto_id)
                 if p: p.cantidad += d.cantidad
         
-        DetalleFactura.query.filter_by(factura_id=id).delete()
-        db.session.delete(factura)
+        # Conservamos la orden para auditoría: cancelar no borra historial.
+        factura.estado = 'cancelada'
+        factura.notas = (factura.notas or '') + '\nOrden cancelada/anulada.'
         db.session.commit()
-        socketio.emit('factura_eliminada', {'id': id})
-        return jsonify({'exito': True, 'mensaje': 'Registro eliminado'}), 200
+        socketio.emit('factura_actualizada', factura.to_dict())
+        return jsonify({'exito': True, 'mensaje': 'Orden cancelada', 'datos': factura.to_dict()}), 200
     except Exception as e:
         db.session.rollback()
         return jsonify({'exito': False, 'error': str(e)}), 500
@@ -1814,6 +1974,55 @@ def health_check():
     return jsonify({'exito': True, 'estado': 'servidor activo'}), 200
 
 
+@app.route('/api/network', methods=['GET'])
+def network_info():
+    """Información para configurar clientes en la misma red local."""
+    port = int(os.getenv('SERVER_PORT', 5000))
+    ip = obtener_ip_local()
+    return jsonify({
+        'exito': True,
+        'datos': {
+            'ip': ip,
+            'puerto': port,
+            'url': f'http://{ip}:{port}',
+            'url_api': f'http://{ip}:{port}/api',
+            'version': '1.0.0',
+        }
+    }), 200
+
+
+@app.route('/api/version', methods=['GET'])
+def version_servidor():
+    return jsonify({'exito': True, 'version': '1.0.0'}), 200
+
+
+@app.route('/api/actualizacion', methods=['GET'])
+def comprobar_actualizacion():
+    """Devuelve metadatos de actualización configurables por entorno."""
+    return jsonify({
+        'exito': True,
+        'datos': {
+            'version_actual': '1.0.0',
+            'version_disponible': os.getenv('APP_VERSION_DISPONIBLE', '1.0.0'),
+            'descarga_windows': os.getenv('APP_DESCARGA_WINDOWS', ''),
+            'descarga_android': os.getenv('APP_DESCARGA_ANDROID', ''),
+            'notas': os.getenv('APP_NOTAS_ACTUALIZACION', ''),
+        }
+    }), 200
+
+
+@app.route('/api/respaldo', methods=['POST'])
+def crear_respaldo_api():
+    """Crea una copia de seguridad de la BD sin interrumpir el servidor."""
+    try:
+        from respaldo import crear_respaldo, limpiar_respaldos
+        ruta = crear_respaldo()
+        limpiar_respaldos(30)
+        return jsonify({'exito': True, 'mensaje': 'Respaldo creado', 'archivo': os.path.basename(ruta)}), 201
+    except Exception as e:
+        return respuesta_error(f'No se pudo crear el respaldo: {e}', 500)
+
+
 # ============ ERROR HANDLERS ============
 
 @app.errorhandler(404)
@@ -1831,7 +2040,15 @@ def error_interno(error):
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
-        print("[OK] Base de datos inicializada")
+        migrar_ventas(db)
+        try:
+            from respaldo import crear_respaldo, limpiar_respaldos
+            crear_respaldo()
+            limpiar_respaldos(30)
+            print("[OK] Respaldo automático creado")
+        except Exception as e:
+            print(f"[AVISO] No se pudo crear respaldo automático: {e}")
+        print("[OK] Base de datos inicializada y migrada")
 
     port = int(os.getenv('SERVER_PORT', 5000))
     host = os.getenv('SERVER_HOST', '0.0.0.0')

@@ -56,6 +56,7 @@ jobs:
           Copy-Item ..\windows-instalacion\instalar-servidor.bat dist\ServidorTaller\
           Copy-Item ..\windows-instalacion\iniciar-servidor.bat dist\ServidorTaller\
           Copy-Item ..\windows-instalacion\detener-servidor.bat dist\ServidorTaller\
+          Copy-Item ..\windows-instalacion\actualizar-servidor.bat dist\ServidorTaller\
           Copy-Item ..\windows-instalacion\INSTALACION_WINDOWS.md dist\ServidorTaller\
 
       - uses: actions/upload-artifact@v4

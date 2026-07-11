@@ -21,7 +21,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    
+
     // Detectamos si es Android o iOS
     _esMobile = !kIsWeb && (io.Platform.isAndroid || io.Platform.isIOS);
     final String urlDashboard = '${AppConfig.getServerUrl()}/dashboard';

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../services/api_service.dart';
 import 'package:http/http.dart' as http;
@@ -21,6 +24,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _haciendaConfigurado = false;
   bool _haciendaDisponible = false;
   bool _cargandoHacienda = true;
+  bool _servidorConectado = false;
+  String? _urlRed;
+  bool _cargandoRed = true;
+  bool _creandoRespaldo = false;
 
   @override
   void initState() {
@@ -30,6 +37,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _ivaController =
         TextEditingController(text: AppConfig.ivaPorcentaje.toString());
     _cargarEstadoHacienda();
+    _cargarEstadoRed();
+  }
+
+  Future<void> _cargarEstadoRed() async {
+    final info = await ApiService.obtenerInfoRed();
+    if (!mounted) return;
+    setState(() {
+      _cargandoRed = false;
+      _servidorConectado = info != null;
+      _urlRed = info?['url'];
+    });
   }
 
   Future<void> _cargarEstadoHacienda() async {
@@ -162,6 +180,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     borderSide: BorderSide.none),
               ),
             ),
+            const SizedBox(height: 16),
+            _buildConexionCard(),
             const SizedBox(height: 24),
             const Text('IVA (%)',
                 style: TextStyle(
@@ -183,6 +203,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 24),
             _buildHaciendaCard(),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: _creandoRespaldo ? null : _crearRespaldo,
+                      icon: _creandoRespaldo
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.backup_outlined),
+                      label: const Text('RESPALDAR'))),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: OutlinedButton.icon(
+                      onPressed: _comprobarActualizacion,
+                      icon: const Icon(Icons.system_update_outlined),
+                      label: const Text('ACTUALIZACIÓN'))),
+            ]),
             const SizedBox(height: 40),
             SizedBox(
               width: double.infinity,
@@ -201,6 +240,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildAyudaPanel(),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _crearRespaldo() async {
+    setState(() => _creandoRespaldo = true);
+    final ok = await ApiService.crearRespaldo();
+    if (!mounted) return;
+    setState(() => _creandoRespaldo = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ok
+            ? '✅ Respaldo creado correctamente'
+            : '❌ No se pudo crear el respaldo'),
+        backgroundColor: ok ? Colors.green : Colors.red));
+  }
+
+  Future<void> _comprobarActualizacion() async {
+    final info = await ApiService.comprobarActualizacion();
+    if (!mounted) return;
+    final actual = info?['version_actual'] ?? AppConfig.appVersion;
+    final disponible = info?['version_disponible'] ?? 'desconocida';
+    final enlace = info?['descarga_windows'] ?? info?['descarga_android'] ?? '';
+    if (enlace.toString().isNotEmpty && disponible != actual) {
+      final uri = Uri.tryParse(enlace.toString());
+      if (uri != null && await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            'Versión actual: $actual · Disponible: $disponible${disponible != actual ? ' · Se abrió la descarga' : ' · Está actualizado'}')));
+  }
+
+  Future<void> _escanearServidor() async {
+    final codigo = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * .65,
+        child: MobileScanner(onDetect: (capture) {
+          for (final barcode in capture.barcodes) {
+            final valor = barcode.rawValue;
+            if (valor != null &&
+                (valor.startsWith('http://') || valor.startsWith('https://'))) {
+              Navigator.pop(context, valor);
+              return;
+            }
+          }
+        }),
+      ),
+    );
+    if (codigo == null || !mounted) return;
+    _serverUrlController.text = codigo;
+    await _verificarYGuardar();
+  }
+
+  Widget _buildConexionCard() {
+    final color = _cargandoRed
+        ? Colors.grey
+        : (_servidorConectado ? Colors.green : Colors.red);
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: color.withValues(alpha: 0.35))),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(_servidorConectado ? Icons.cloud_done : Icons.cloud_off,
+                color: color),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(
+                    _cargandoRed
+                        ? 'Verificando servidor...'
+                        : (_servidorConectado
+                            ? 'Servidor conectado'
+                            : 'Servidor desconectado'),
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, color: color))),
+            IconButton(
+                onPressed: _cargarEstadoRed, icon: const Icon(Icons.refresh)),
+            IconButton(
+                tooltip: 'Escanear QR del servidor',
+                onPressed: _escanearServidor,
+                icon: const Icon(Icons.qr_code_scanner)),
+          ]),
+          if (_urlRed != null) ...[
+            const SizedBox(height: 6),
+            Text('Dirección detectada: $_urlRed',
+                style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            Center(
+                child: QrImageView(
+                    data: _urlRed!,
+                    size: 150,
+                    backgroundColor: Colors.white,
+                    semanticsLabel: 'Código QR para configurar el servidor')),
+            const Center(
+                child: Text('Escanea este código desde otro celular',
+                    style: TextStyle(fontSize: 11, color: Colors.grey))),
+          ],
+        ]),
       ),
     );
   }
@@ -263,8 +408,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : Switch(
                     value: _haciendaActivo,
                     activeThumbColor: Colors.green,
-                    onChanged:
-                        _haciendaDisponible ? _cambiarHacienda : null,
+                    onChanged: _haciendaDisponible ? _cambiarHacienda : null,
                   ),
           ],
         ),

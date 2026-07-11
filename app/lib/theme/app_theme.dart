@@ -7,13 +7,13 @@ class AppTheme {
   static const Color accentColor = Color(0xFF3B82F6); // Blue 500
   static const Color successColor = Color(0xFF10B981); // Emerald 500
   static const Color errorColor = Color(0xFFEF4444); // Red 500
-  
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       scaffoldBackgroundColor: Colors.white,
-      
+
       colorScheme: const ColorScheme.light(
         primary: primaryColor,
         secondary: secondaryColor,
@@ -25,8 +25,12 @@ class AppTheme {
 
       // Tipografía Premium
       textTheme: const TextTheme(
-        headlineMedium: TextStyle(color: primaryColor, fontWeight: FontWeight.w800, letterSpacing: -0.5),
-        titleLarge: TextStyle(color: primaryColor, fontWeight: FontWeight.w700, fontSize: 18),
+        headlineMedium: TextStyle(
+            color: primaryColor,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5),
+        titleLarge: TextStyle(
+            color: primaryColor, fontWeight: FontWeight.w700, fontSize: 18),
         bodyLarge: TextStyle(color: primaryColor, fontSize: 15),
         bodyMedium: TextStyle(color: secondaryColor, fontSize: 13),
       ),
@@ -37,7 +41,11 @@ class AppTheme {
         foregroundColor: primaryColor,
         elevation: 0,
         centerTitle: false, // Estilo moderno a la izquierda
-        titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: primaryColor, letterSpacing: -0.5),
+        titleTextStyle: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: primaryColor,
+            letterSpacing: -0.5),
       ),
 
       cardTheme: CardThemeData(
@@ -73,7 +81,8 @@ class AppTheme {
           foregroundColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         ),
       ),

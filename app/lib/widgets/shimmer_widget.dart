@@ -18,7 +18,8 @@ class ShimmerWidget extends StatefulWidget {
   State<ShimmerWidget> createState() => _ShimmerWidgetState();
 }
 
-class _ShimmerWidgetState extends State<ShimmerWidget> with SingleTickerProviderStateMixin {
+class _ShimmerWidgetState extends State<ShimmerWidget>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
 
@@ -44,7 +45,11 @@ class _ShimmerWidgetState extends State<ShimmerWidget> with SingleTickerProvider
         return ShaderMask(
           shaderCallback: (bounds) {
             return LinearGradient(
-              colors: [widget.baseColor, widget.highlightColor, widget.baseColor],
+              colors: [
+                widget.baseColor,
+                widget.highlightColor,
+                widget.baseColor
+              ],
               stops: const [0.0, 0.5, 1.0],
               begin: Alignment(-1.0 + _animation.value, 0.0),
               end: Alignment(1.0 + _animation.value, 0.0),

@@ -23,11 +23,16 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
   final _estanteController = TextEditingController();
   final _proveedorController = TextEditingController();
   final _descripcionController = TextEditingController();
+  // Ficha técnica del PRODUCTO (marca del repuesto: Castrol, Bosch, NGK)
+  final _marcaProductoController = TextEditingController();
+  final _modeloProductoController = TextEditingController();
+  // Compatibilidad con VEHÍCULO (Toyota, Corolla, rango de años)
   final _marcaController = TextEditingController();
   final _modeloController = TextEditingController();
   final _categoriaController = TextEditingController();
   final _anioController = TextEditingController();
-  
+  final _anioFinController = TextEditingController();
+
   bool _guardando = false;
   bool get _esEdicion => widget.producto != null;
 
@@ -49,10 +54,15 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
     _estanteController.text = p['estante'] ?? '';
     _proveedorController.text = p['proveedor'] ?? '';
     _descripcionController.text = p['descripcion'] ?? '';
-    _marcaController.text = p['marca'] ?? '';
-    _modeloController.text = p['modelo'] ?? '';
+    // Ficha técnica del producto (marca del repuesto)
+    _marcaProductoController.text = p['marca'] ?? '';
+    _modeloProductoController.text = p['modelo'] ?? '';
+    // Compatibilidad con vehículo
+    _marcaController.text = p['marca_vehiculo'] ?? '';
+    _modeloController.text = p['modelo_vehiculo'] ?? '';
     _categoriaController.text = p['categoria'] ?? '';
-    _anioController.text = (p['año'] ?? '').toString();
+    _anioController.text = p['año_inicio']?.toString() ?? '';
+    _anioFinController.text = p['año_fin']?.toString() ?? '';
   }
 
   @override
@@ -69,6 +79,9 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
     _modeloController.dispose();
     _categoriaController.dispose();
     _anioController.dispose();
+    _anioFinController.dispose();
+    _marcaProductoController.dispose();
+    _modeloProductoController.dispose();
     super.dispose();
   }
 
@@ -86,15 +99,21 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
       'estante': _estanteController.text.trim(),
       'proveedor': _proveedorController.text.trim(),
       'descripcion': _descripcionController.text.trim(),
-      'marca': _marcaController.text.trim(),
-      'modelo': _modeloController.text.trim(),
+      // Ficha técnica del producto (marca del repuesto: Castrol, Bosch...)
+      'marca': _marcaProductoController.text.trim(),
+      'modelo': _modeloProductoController.text.trim(),
+      // Compatibilidad con vehículo
+      'marca_vehiculo': _marcaController.text.trim(),
+      'modelo_vehiculo': _modeloController.text.trim(),
       'categoria': _categoriaController.text.trim(),
-      'año': int.tryParse(_anioController.text) ?? 0,
+      'año_inicio': int.tryParse(_anioController.text),
+      'año_fin': int.tryParse(_anioFinController.text),
     };
 
     bool exito;
     if (_esEdicion) {
-      exito = await ApiService.actualizarProducto(widget.producto!['id'], datos);
+      exito =
+          await ApiService.actualizarProducto(widget.producto!['id'], datos);
     } else {
       exito = await ApiService.crearProducto(datos);
     }
@@ -103,10 +122,11 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
 
     if (mounted) {
       if (exito) {
-        Navigator.pop(context, true); 
+        Navigator.pop(context, true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_esEdicion ? 'Producto actualizado' : 'Producto creado'),
+            content:
+                Text(_esEdicion ? 'Producto actualizado' : 'Producto creado'),
             backgroundColor: Colors.green,
           ),
         );
@@ -135,7 +155,8 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: IconButton(
-                icon: const Icon(Icons.delete_rounded, color: AppTheme.errorColor),
+                icon: const Icon(Icons.delete_rounded,
+                    color: AppTheme.errorColor),
                 onPressed: _eliminarProducto,
               ),
             ),
@@ -151,220 +172,273 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildSectionHeader('Información Básica', Icons.info_rounded),
+                    _buildSectionHeader(
+                        'Información Básica', Icons.info_rounded),
                     const SizedBox(height: 12),
-              
-              TextFormField(
-                controller: _nombreController,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del Producto *',
-                  prefixIcon: Icon(Icons.inventory_2_rounded),
-                  helperText: 'Ej: Filtro de aceite, Batería 12V',
-                ),
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'El nombre es requerido';
-                  if (v.length < 3) return 'Mínimo 3 caracteres';
-                  return null;
-                },
-                textCapitalization: TextCapitalization.words,
-              ),
-              const SizedBox(height: 16),
-
-              TextFormField(
-                controller: _codigoController,
-                decoration: InputDecoration(
-                  labelText: 'Código de Barra',
-                  prefixIcon: const Icon(Icons.qr_code_rounded),
-                  suffixIcon: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    child: ElevatedButton.icon(
-                      onPressed: _escanearCodigo,
-                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                      label: const Text('Escanear'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      ),
-                    ),
-                  ),
-                  helperText: 'Escanea o ingresa el código manualmente',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              ),
-              const SizedBox(height: 16),
-
-              _buildSectionHeader('Precios y Stock', Icons.payments_rounded),
-              const SizedBox(height: 12),
-              
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _precioController,
+                    TextFormField(
+                      controller: _nombreController,
                       decoration: const InputDecoration(
-                        labelText: 'Precio *',
-                        prefixIcon: Icon(Icons.price_check_rounded),
-                        helperText: '₡0.00',
-                        suffixText: '₡',
+                        labelText: 'Nombre del Producto *',
+                        prefixIcon: Icon(Icons.inventory_2_rounded),
+                        helperText: 'Ej: Filtro de aceite, Batería 12V',
                       ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'El precio es requerido';
-                        final precio = double.tryParse(v);
-                        if (precio == null || precio <= 0) return 'Precio inválido';
+                        if (v == null || v.isEmpty) {
+                          return 'El nombre es requerido';
+                        }
+                        if (v.length < 3) return 'Mínimo 3 caracteres';
                         return null;
                       },
+                      textCapitalization: TextCapitalization.words,
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _cantidadController,
-                      decoration: const InputDecoration(
-                        labelText: 'Cantidad *',
-                        prefixIcon: Icon(Icons.inventory_rounded),
-                        helperText: 'Unidades disponibles',
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _codigoController,
+                      decoration: InputDecoration(
+                        labelText: 'Código de Barra',
+                        prefixIcon: const Icon(Icons.qr_code_rounded),
+                        suffixIcon: Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          child: ElevatedButton.icon(
+                            onPressed: _escanearCodigo,
+                            icon: const Icon(Icons.qr_code_scanner_rounded,
+                                size: 18),
+                            label: const Text('Escanear'),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                            ),
+                          ),
+                        ),
+                        helperText: 'Escanea o ingresa el código manualmente',
                       ),
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'La cantidad es requerida';
-                        final cantidad = int.tryParse(v);
-                        if (cantidad == null || cantidad < 0) return 'Cantidad inválida';
-                        return null;
-                      },
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              _buildSectionHeader('Ubicación', Icons.location_on_rounded),
-              const SizedBox(height: 12),
-              
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _pasilloController,
-                      decoration: const InputDecoration(
-                        labelText: 'Pasillo',
-                        prefixIcon: Icon(Icons.door_sliding_rounded),
-                        helperText: 'Ej: A, B, C',
-                      ),
-                      textCapitalization: TextCapitalization.characters,
+                    const SizedBox(height: 16),
+                    _buildSectionHeader(
+                        'Precios y Stock', Icons.payments_rounded),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _precioController,
+                            decoration: const InputDecoration(
+                              labelText: 'Precio *',
+                              prefixIcon: Icon(Icons.price_check_rounded),
+                              helperText: '₡0.00',
+                              suffixText: '₡',
+                            ),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            validator: (v) {
+                              if (v == null || v.isEmpty) {
+                                return 'El precio es requerido';
+                              }
+                              final precio = double.tryParse(v);
+                              if (precio == null || precio <= 0) {
+                                return 'Precio inválido';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _cantidadController,
+                            decoration: const InputDecoration(
+                              labelText: 'Cantidad *',
+                              prefixIcon: Icon(Icons.inventory_rounded),
+                              helperText: 'Unidades disponibles',
+                            ),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly
+                            ],
+                            validator: (v) {
+                              if (v == null || v.isEmpty) {
+                                return 'La cantidad es requerida';
+                              }
+                              final cantidad = int.tryParse(v);
+                              if (cantidad == null || cantidad < 0) {
+                                return 'Cantidad inválida';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _estanteController,
-                      decoration: const InputDecoration(
-                        labelText: 'Estante',
-                        prefixIcon: Icon(Icons.library_books_rounded),
-                        helperText: 'Ej: 1, 2, 3',
-                      ),
-                      textCapitalization: TextCapitalization.characters,
+                    const SizedBox(height: 16),
+                    _buildSectionHeader('Ubicación', Icons.location_on_rounded),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _pasilloController,
+                            decoration: const InputDecoration(
+                              labelText: 'Pasillo',
+                              prefixIcon: Icon(Icons.door_sliding_rounded),
+                              helperText: 'Ej: A, B, C',
+                            ),
+                            textCapitalization: TextCapitalization.characters,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _estanteController,
+                            decoration: const InputDecoration(
+                              labelText: 'Estante',
+                              prefixIcon: Icon(Icons.library_books_rounded),
+                              helperText: 'Ej: 1, 2, 3',
+                            ),
+                            textCapitalization: TextCapitalization.characters,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              _buildSectionHeader('Detalles del Vehículo', Icons.car_repair_rounded),
-              const SizedBox(height: 12),
-              
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _marcaController,
-                      decoration: const InputDecoration(
-                        labelText: 'Marca',
-                        prefixIcon: Icon(Icons.local_shipping_rounded),
-                        helperText: 'Ej: Brembo, Bosch',
-                      ),
-                      textCapitalization: TextCapitalization.words,
+                    const SizedBox(height: 16),
+                    _buildSectionHeader(
+                        'Ficha Técnica del Producto', Icons.sell_rounded),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _marcaProductoController,
+                            decoration: const InputDecoration(
+                              labelText: 'Marca del producto',
+                              prefixIcon:
+                                  Icon(Icons.branding_watermark_outlined),
+                              helperText: 'Ej: Castrol, Bosch, NGK',
+                            ),
+                            textCapitalization: TextCapitalization.words,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _modeloProductoController,
+                            decoration: const InputDecoration(
+                              labelText: 'Modelo / referencia',
+                              prefixIcon: Icon(Icons.qr_code_2_rounded),
+                              helperText: 'Ej: 20W50, BA4800',
+                            ),
+                            textCapitalization: TextCapitalization.characters,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _modeloController,
-                      decoration: const InputDecoration(
-                        labelText: 'Modelo',
-                        prefixIcon: Icon(Icons.style_rounded),
-                        helperText: 'Ej: CB-1000, BP-500',
-                      ),
-                      textCapitalization: TextCapitalization.words,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
+                    const SizedBox(height: 12),
+                    TextFormField(
                       controller: _categoriaController,
                       decoration: const InputDecoration(
                         labelText: 'Categoría',
                         prefixIcon: Icon(Icons.category_rounded),
-                        helperText: 'Ej: Frenos, Filtros',
+                        helperText: 'Ej: Frenos, Filtros, Lubricantes',
                       ),
                       textCapitalization: TextCapitalization.words,
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _anioController,
-                      decoration: const InputDecoration(
-                        labelText: 'Año',
-                        prefixIcon: Icon(Icons.calendar_today_rounded),
-                        helperText: 'Ej: 2020, 2021',
-                      ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    const SizedBox(height: 16),
+                    _buildSectionHeader('Compatibilidad con Vehículo',
+                        Icons.car_repair_rounded),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _marcaController,
+                            decoration: const InputDecoration(
+                              labelText: 'Marca del vehículo',
+                              prefixIcon: Icon(Icons.local_shipping_rounded),
+                              helperText: 'Ej: Toyota, Nissan',
+                            ),
+                            textCapitalization: TextCapitalization.words,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _modeloController,
+                            decoration: const InputDecoration(
+                              labelText: 'Modelo',
+                              prefixIcon: Icon(Icons.style_rounded),
+                              helperText: 'Ej: Corolla, D21',
+                            ),
+                            textCapitalization: TextCapitalization.words,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              _buildSectionHeader('Información Adicional', Icons.more_horiz_rounded),
-              const SizedBox(height: 12),
-              
-              TextFormField(
-                controller: _proveedorController,
-                decoration: const InputDecoration(
-                  labelText: 'Proveedor',
-                  prefixIcon: Icon(Icons.business_rounded),
-                  helperText: 'Nombre del proveedor (opcional)',
-                ),
-                textCapitalization: TextCapitalization.words,
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _descripcionController,
-                decoration: const InputDecoration(
-                  labelText: 'Descripción',
-                  prefixIcon: Icon(Icons.description_rounded),
-                  alignLabelWithHint: true,
-                  helperText: 'Detalles adicionales del producto',
-                ),
-                maxLines: 2, 
-                textCapitalization: TextCapitalization.sentences,
-              ),
-              const SizedBox(height: 20),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _anioController,
+                            decoration: const InputDecoration(
+                              labelText: 'Año desde',
+                              prefixIcon: Icon(Icons.calendar_today_rounded),
+                              helperText: 'Ej: 2010',
+                            ),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _anioFinController,
+                            decoration: const InputDecoration(
+                              labelText: 'Año hasta',
+                              prefixIcon: Icon(Icons.event_rounded),
+                              helperText: 'Vacío = actual',
+                            ),
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSectionHeader(
+                        'Información Adicional', Icons.more_horiz_rounded),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _proveedorController,
+                      decoration: const InputDecoration(
+                        labelText: 'Proveedor',
+                        prefixIcon: Icon(Icons.business_rounded),
+                        helperText: 'Nombre del proveedor (opcional)',
+                      ),
+                      textCapitalization: TextCapitalization.words,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _descripcionController,
+                      decoration: const InputDecoration(
+                        labelText: 'Descripción',
+                        prefixIcon: Icon(Icons.description_rounded),
+                        alignLabelWithHint: true,
+                        helperText: 'Detalles adicionales del producto',
+                      ),
+                      maxLines: 2,
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
+                    const SizedBox(height: 20),
                   ],
                 ),
               ),
             ),
           ),
-          
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -390,11 +464,14 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
                     )
                   : const Icon(Icons.save_rounded),
               label: Text(
-                _guardando ? 'Guardando...' : (_esEdicion ? 'Actualizar Producto' : 'Guardar Producto'),
+                _guardando
+                    ? 'Guardando...'
+                    : (_esEdicion ? 'Actualizar Producto' : 'Guardar Producto'),
               ),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                backgroundColor: _esEdicion ? AppTheme.accentColor : AppTheme.primaryColor,
+                backgroundColor:
+                    _esEdicion ? AppTheme.accentColor : AppTheme.primaryColor,
                 foregroundColor: Colors.white,
                 elevation: 4,
                 minimumSize: const Size(double.infinity, 48),
@@ -410,7 +487,10 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+        color: Theme.of(context)
+            .colorScheme
+            .primaryContainer
+            .withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -424,9 +504,9 @@ class _ProductoFormScreenState extends State<ProductoFormScreen> {
           Text(
             title,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.bold,
-            ),
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
           ),
         ],
       ),

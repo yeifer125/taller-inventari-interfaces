@@ -11,38 +11,24 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  
+
   # UI
   cupertino_icons: ^1.0.2
-  flutter_svg: ^2.0.0
-  
+
   # HTTP y API
   http: ^1.1.0
-  dio: ^5.3.0
   url_launcher: ^6.2.0
   webview_flutter: ^4.4.2
-  
-  # Estado
-  provider: ^6.0.0
-  
-  # Base de datos local
-  sqflite: ^2.3.0
-  path: ^1.8.0
-  
+
   # Códigos QR y Códigos de Barra
   mobile_scanner: ^4.0.0
   qr_flutter: ^4.1.0
-  
-  # Fechas
-  intl: ^0.19.0
-  
-  # WebSocket para sincronización
-  web_socket_channel: ^2.4.0
-  
+
+  # Información de versión para actualizaciones
+  package_info_plus: ^10.2.0
+
   # Persistencia de datos
   shared_preferences: ^2.2.0
-  hive: ^2.2.0
-  hive_flutter: ^1.1.0
 
 dev_dependencies:
   flutter_test:

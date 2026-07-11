@@ -11,12 +11,12 @@ class Producto {
   final String? proveedor;
 
   // ===== CAMPOS PARA BÚSQUEDA INTELIGENTE =====
-  final String? categoria;           // "Filtro de aire", "Filtro de gasolina"
-  final String? marcaVehiculo;       // "Toyota", "Nissan", "Ford"
-  final String? modeloVehiculo;      // "Corolla", "D21"
-  final int? anioInicio;              // 1989
-  final int? anioFin;                 // 1992
-  final String? codigoOem;           // Código del fabricante
+  final String? categoria; // "Filtro de aire", "Filtro de gasolina"
+  final String? marcaVehiculo; // "Toyota", "Nissan", "Ford"
+  final String? modeloVehiculo; // "Corolla", "D21"
+  final int? anioInicio; // 1989
+  final int? anioFin; // 1992
+  final String? codigoOem; // Código del fabricante
 
   final DateTime? fechaCreacion;
   final DateTime? fechaActualizacion;
@@ -64,12 +64,12 @@ class Producto {
       anioInicio: json['año_inicio'],
       anioFin: json['año_fin'],
       codigoOem: json['codigo_oem'],
-      fechaCreacion: json['fecha_creacion'] != null 
-        ? DateTime.parse(json['fecha_creacion']) 
-        : null,
-      fechaActualizacion: json['fecha_actualizacion'] != null 
-        ? DateTime.parse(json['fecha_actualizacion']) 
-        : null,
+      fechaCreacion: json['fecha_creacion'] != null
+          ? DateTime.parse(json['fecha_creacion'])
+          : null,
+      fechaActualizacion: json['fecha_actualizacion'] != null
+          ? DateTime.parse(json['fecha_actualizacion'])
+          : null,
       activo: json['activo'] ?? true,
     );
   }
@@ -142,5 +142,6 @@ class Producto {
   }
 
   @override
-  String toString() => 'Producto($id: $nombre - $marcaVehiculo $modeloVehiculo)';
+  String toString() =>
+      'Producto($id: $nombre - $marcaVehiculo $modeloVehiculo)';
 }

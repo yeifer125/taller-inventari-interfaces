@@ -78,7 +78,12 @@ class Factura(db.Model):
     cliente_id = db.Column(db.Integer, db.ForeignKey('clientes.id'), nullable=True)  # Nuevo campo para sistema de puntos
     total = db.Column(db.Float, default=0)
     impuesto = db.Column(db.Float, default=0)
-    metodo_pago = db.Column(db.String(50))
+    # Totales comerciales de la venta
+    subtotal = db.Column(db.Float, default=0)
+    descuento = db.Column(db.Float, default=0)
+    efectivo_recibido = db.Column(db.Float, default=0)
+    cambio = db.Column(db.Float, default=0)
+    metodo_pago = db.Column(db.String(50), default='efectivo')
     estado = db.Column(db.String(50), default='completada')
     notas = db.Column(db.Text)
     tipo = db.Column(db.String(50), default='venta', nullable=True)  # 'venta' o 'trabajo'
@@ -109,7 +114,11 @@ class Factura(db.Model):
             'cliente_id': self.cliente_id,
             'cliente_registro': self.cliente_registro.to_dict() if self.cliente_registro else None,
             'total': self.total,
+            'subtotal': self.subtotal,
+            'descuento': self.descuento,
             'impuesto': self.impuesto,
+            'efectivo_recibido': self.efectivo_recibido,
+            'cambio': self.cambio,
             'metodo_pago': self.metodo_pago,
             'estado': self.estado,
             'notas': self.notas,
@@ -291,6 +300,7 @@ class DetalleFactura(db.Model):
     producto_id = db.Column(db.Integer, db.ForeignKey('productos.id'), nullable=False)
     cantidad = db.Column(db.Integer, nullable=False)
     precio_unitario = db.Column(db.Float, nullable=False)
+    descuento = db.Column(db.Float, default=0)
     subtotal = db.Column(db.Float, nullable=False)
     # Relación para acceder al producto desde el detalle
     producto = db.relationship('Producto', backref='detalles_factura', lazy=True)
@@ -303,6 +313,7 @@ class DetalleFactura(db.Model):
             'producto_id': self.producto_id,
             'cantidad': self.cantidad,
             'precio_unitario': self.precio_unitario,
+            'descuento': self.descuento,
             'subtotal': self.subtotal,
             'producto': self.producto.to_dict() if self.producto else None
         }
